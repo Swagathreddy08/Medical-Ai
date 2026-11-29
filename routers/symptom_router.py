@@ -1,6 +1,8 @@
 
 import logging
-
+import os
+from dotenv import load_dotenv
+load_dotenv()
 from bson import ObjectId
 from fastapi import APIRouter, HTTPException
 from pymongo.errors import PyMongoError
@@ -32,6 +34,31 @@ def _require_patient(patient_id: str) -> None:
     if patient is None:
         raise HTTPException(status_code=404, detail="Patient not found")
 
+@path2.get("/test-gemini")
+def trial():
+    
+    from google import genai
+    from google.genai import errors
+    key = os.getenv("API_KEY")
+
+    if not key:
+        print("API KEY NOT FOUND")
+    else:
+        print("API KEY FOUND")
+
+        try:
+            client = genai.Client(api_key=key)
+
+            response = client.models.generate_content(
+    model="gemini-3.8-flash",
+    contents="Reply with Hello MediGuide AI"
+)
+            print("GEMINI RESPONSE:")
+            print(response)
+
+        except Exception as e:
+            print("ERROR TYPE:", type(e).__name__)
+            print("ERROR MESSAGE:", str(e))
 
 @path2.post("/symptoms/submit")
 def submit_symptoms(symptoms: symtomsinfo):
