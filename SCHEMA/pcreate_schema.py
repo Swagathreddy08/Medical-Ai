@@ -30,3 +30,5 @@ class pupdate(BaseModel):
         if not self.model_fields_set:
             raise ValueError("At least one field must be provided")
         return self
+
+print("hi")
