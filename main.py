@@ -2,6 +2,7 @@
 from fastapi import FastAPI
 from routers.Prouter import path
 from routers.symptom_router import path2
+from routers.doctor_router import path3
 
 app = FastAPI(
     title="MediGuide AI",
@@ -11,6 +12,7 @@ app = FastAPI(
 
 app.include_router(path)
 app.include_router(path2)
+app.include_router(path3)
 
 @app.get("/")
 def home():

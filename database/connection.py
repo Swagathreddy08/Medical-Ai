@@ -9,3 +9,4 @@ client = MongoClient(MONGO_URI)
 database = client["mediguide"]
 patients_collection = database["patients"]
 symptoms_collection = database["symptoms"]
+doctors_collection = database["doctors"]

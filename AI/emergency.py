@@ -1,1 +1,4 @@
-print("this is uswed for checking the seviarity of the problem")
+EMERGENCY_MESSAGE = (
+    "This may require immediate emergency care. Call your local emergency "
+    "number now or go to the nearest emergency department."
+)

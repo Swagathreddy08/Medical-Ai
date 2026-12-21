@@ -10,6 +10,9 @@ from pymongo.errors import PyMongoError
 from SCHEMA.symptom_schema import symtomsinfo
 from database.connection import patients_collection
 from model.symptom_model import create_symptom, get_patient_symptoms
+from AI.intent import classify_intent
+from AI.emergency import EMERGENCY_MESSAGE
+from model.doctor_model import find_emergency_doctors
 
 logger = logging.getLogger(__name__)
 path2 = APIRouter()
@@ -61,9 +64,21 @@ def trial():
             print("ERROR MESSAGE:", str(e))
 
 @path2.post("/symptoms/submit")
-def submit_symptoms(symptoms: symtomsinfo):
+async def submit_symptoms(symptoms: symtomsinfo):
     symptom_data = symptoms.model_dump()
     _require_patient(symptom_data["patient_id"])
+
+    classification = await classify_intent(
+        symptom_data["symtoms"],
+        symptom_data["duration"],
+    )
+    symptom_data.update({
+        "classification": classification.category,
+        "is_medical": classification.is_medical,
+        "is_emergency": classification.is_emergency,
+        "urgency": classification.urgency,
+        "suggested_specialty": classification.specialty,
+    })
 
     try:
         symptom_id = create_symptom(symptom_data)
@@ -74,12 +89,35 @@ def submit_symptoms(symptoms: symtomsinfo):
             detail="Symptom service is temporarily unavailable",
         ) from exc
 
-    return {
+    response = {
         "message": "Patient symptoms registered successfully",
         "patient_id": symptom_data["patient_id"],
         "symptom_id": symptom_id,
         "symptoms": symptom_data,
+        "classification": {
+            "category": classification.category,
+            "is_medical": classification.is_medical,
+            "is_emergency": classification.is_emergency,
+            "urgency": classification.urgency,
+            "specialty": classification.specialty,
+            "understood_concern": classification.understood_concern,
+            "missing_information": classification.missing_information,
+        },
     }
+
+    if classification.is_emergency:
+        try:
+            doctors = find_emergency_doctors(classification.specialty)
+        except PyMongoError:
+            logger.exception("Unable to retrieve emergency doctors")
+            doctors = []
+
+        response["emergency"] = {
+            "alert": EMERGENCY_MESSAGE,
+            "doctors": doctors,
+        }
+
+    return response
 
 
 @path2.get("/retrieve")
