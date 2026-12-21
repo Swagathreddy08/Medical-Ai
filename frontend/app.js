@@ -1,0 +1,165 @@
+const API = "";
+
+const titleByView = {
+  assist: "Symptom Assistant",
+  profile: "Patient Profile",
+  history: "Symptom History",
+  doctor: "Doctor Registry",
+};
+
+function showToast(message) {
+  const toast = document.getElementById("toast");
+  toast.textContent = message;
+  toast.classList.add("show");
+  window.setTimeout(() => toast.classList.remove("show"), 2600);
+}
+
+async function api(path, options = {}) {
+  const response = await fetch(API + path, {
+    ...options,
+    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const detail = typeof data.detail === "string" ? data.detail : "Request failed";
+    throw new Error(detail);
+  }
+  return data;
+}
+
+function escapeHtml(value) {
+  const element = document.createElement("div");
+  element.textContent = String(value ?? "");
+  return element.innerHTML;
+}
+
+document.querySelectorAll(".nav-item").forEach((button) => {
+  button.addEventListener("click", () => {
+    document.querySelectorAll(".nav-item").forEach((item) => item.classList.remove("active"));
+    document.querySelectorAll(".view").forEach((view) => view.classList.remove("active"));
+    button.classList.add("active");
+    const view = button.dataset.view;
+    document.getElementById(`${view}-view`).classList.add("active");
+    document.getElementById("page-title").textContent = titleByView[view];
+  });
+});
+
+document.getElementById("profile-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const payload = Object.fromEntries(new FormData(form));
+  payload.age = Number(payload.age);
+  try {
+    const data = await api("/create", { method: "POST", body: JSON.stringify(payload) });
+    form.reset();
+    document.getElementById("symptom-patient-id").value = data.patient_id;
+    document.getElementById("profile-output").innerHTML = `
+      <div class="result-panel">
+        <strong>Patient created</strong><br>
+        Patient ID: <code>${escapeHtml(data.patient_id)}</code>
+      </div>`;
+    showToast("Patient profile created");
+  } catch (error) {
+    showToast(error.message);
+  }
+});
+
+document.getElementById("symptom-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = document.getElementById("submit-symptoms");
+  button.disabled = true;
+  button.innerHTML = "Analyzing <span>•••</span>";
+
+  const payload = {
+    patient_id: document.getElementById("symptom-patient-id").value.trim(),
+    symtoms: document.getElementById("symptoms").value.trim(),
+    duration: document.getElementById("duration").value.trim(),
+  };
+
+  try {
+    const data = await api("/symptoms/submit", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    const classification = data.classification;
+    const emergency = data.emergency;
+    const doctorCards = emergency?.doctors?.length
+      ? `<div class="doctor-list">${emergency.doctors.map((doctor) => `
+          <div class="doctor">
+            <strong>${escapeHtml(doctor.name)}</strong>
+            ${escapeHtml(doctor.specialty)} — ${escapeHtml(doctor.hospital)}<br>
+            <a href="tel:${encodeURIComponent(doctor.phone)}">Call ${escapeHtml(doctor.phone)}</a>
+            ${doctor.email ? `<br><a href="mailto:${encodeURIComponent(doctor.email)}">${escapeHtml(doctor.email)}</a>` : ""}
+            <br>${escapeHtml(doctor.address)}
+          </div>`).join("")}</div>`
+      : emergency
+        ? "<p>No registered emergency doctors are available yet.</p>"
+        : "";
+
+    document.getElementById("empty-state").hidden = true;
+    document.getElementById("result").hidden = false;
+    document.getElementById("result").innerHTML = `
+      <div class="classification">
+        <div class="urgency ${classification.is_emergency ? "emergency" : ""}">
+          <strong>${classification.is_emergency ? "Emergency assessment" : "Assessment complete"}</strong>
+          ${escapeHtml(emergency?.alert || "This information is for guidance and is not a diagnosis.")}
+        </div>
+        <div class="classification-grid">
+          <div class="metric"><span>Category</span><strong>${escapeHtml(classification.category)}</strong></div>
+          <div class="metric"><span>Urgency</span><strong>${escapeHtml(classification.urgency)}</strong></div>
+          <div class="metric"><span>Specialty</span><strong>${escapeHtml(classification.specialty)}</strong></div>
+          <div class="metric"><span>Medical</span><strong>${classification.is_medical ? "Yes" : "No"}</strong></div>
+        </div>
+        ${classification.missing_information?.length
+          ? `<div><strong>More information</strong><p>${classification.missing_information.map(escapeHtml).join("<br>")}</p></div>`
+          : ""}
+        ${doctorCards ? `<div><strong>Available contacts</strong>${doctorCards}</div>` : ""}
+      </div>`;
+  } catch (error) {
+    showToast(error.message);
+  } finally {
+    button.disabled = false;
+    button.innerHTML = "Analyze symptoms <span>→</span>";
+  }
+});
+
+document.getElementById("history-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const patientId = document.getElementById("history-patient-id").value.trim();
+  try {
+    const data = await api(`/retrieve?patient_id=${encodeURIComponent(patientId)}`);
+    document.getElementById("history-output").innerHTML = data.symptoms_history.map((record) => `
+      <article class="history-item">
+        <strong>${escapeHtml(record.symtoms)}</strong>
+        <p>Duration: ${escapeHtml(record.duration)} · ${escapeHtml(record.urgency || "routine")}</p>
+        <p>Classification: ${escapeHtml(record.classification || "unknown")} · Specialty: ${escapeHtml(record.suggested_specialty || "General Medicine")}</p>
+      </article>`).join("");
+  } catch (error) {
+    document.getElementById("history-output").innerHTML =
+      `<div class="result-panel">${escapeHtml(error.message)}</div>`;
+  }
+});
+
+document.getElementById("doctor-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const payload = Object.fromEntries(new FormData(form));
+  payload.available_24x7 = form.elements.available_24x7.checked;
+  payload.email = payload.email || null;
+
+  try {
+    const data = await api("/doctors", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    form.reset();
+    document.getElementById("doctor-output").innerHTML = `
+      <div class="result-panel">
+        <strong>${escapeHtml(data.doctor.name)} registered</strong><br>
+        Doctor ID: <code>${escapeHtml(data.doctor_id)}</code>
+      </div>`;
+    showToast("Doctor registered");
+  } catch (error) {
+    showToast(error.message);
+  }
+});

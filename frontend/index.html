@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MediGuide AI</title>
+  <link rel="stylesheet" href="/app/styles.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">M+</div>
+        <div>
+          <strong>MediGuide</strong>
+          <span>AI Health Assistant</span>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Main navigation">
+        <button class="nav-item active" data-view="assist">
+          <span class="nav-icon">✦</span> Symptom Assistant
+        </button>
+        <button class="nav-item" data-view="profile">
+          <span class="nav-icon">◎</span> Patient Profile
+        </button>
+        <button class="nav-item" data-view="history">
+          <span class="nav-icon">↺</span> Symptom History
+        </button>
+        <button class="nav-item" data-view="doctor">
+          <span class="nav-icon">+</span> Doctor Registry
+        </button>
+      </nav>
+
+      <div class="medical-note">
+        <span class="note-dot"></span>
+        For emergencies, call your local emergency number immediately.
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Healthcare workspace</p>
+          <h1 id="page-title">Symptom Assistant</h1>
+        </div>
+        <button class="status" type="button"><span></span> Ollama connected</button>
+      </header>
+
+      <section class="view active" id="assist-view">
+        <div class="assist-grid">
+          <div class="card symptom-card">
+            <div class="card-heading">
+              <div>
+                <p class="eyebrow">AI assessment</p>
+                <h2>Describe how you feel</h2>
+              </div>
+              <span class="secure-badge">Private</span>
+            </div>
+
+            <form id="symptom-form">
+              <label>
+                Patient ID
+                <input id="symptom-patient-id" required placeholder="24-character MongoDB ID">
+              </label>
+              <label>
+                Symptoms
+                <textarea id="symptoms" required minlength="5" maxlength="2000"
+                  placeholder="Example: I have had a fever and headache since yesterday."></textarea>
+              </label>
+              <label>
+                Duration
+                <input id="duration" required maxlength="100"
+                  placeholder="Example: 2 days">
+              </label>
+              <button class="primary" type="submit" id="submit-symptoms">
+                Analyze symptoms <span>→</span>
+              </button>
+            </form>
+          </div>
+
+          <aside class="card result-card" id="result-card">
+            <div class="empty-state" id="empty-state">
+              <div class="empty-icon">✦</div>
+              <h3>Waiting for assessment</h3>
+              <p>Describe your symptoms to receive a local AI classification.</p>
+            </div>
+            <div id="result" hidden></div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="view" id="profile-view">
+        <div class="card form-card">
+          <div class="card-heading">
+            <div>
+              <p class="eyebrow">Registration</p>
+              <h2>Create patient profile</h2>
+            </div>
+          </div>
+          <form id="profile-form" class="two-column">
+            <label>Name<input name="name" required minlength="3"></label>
+            <label>Age<input name="age" type="number" min="1" required></label>
+            <label>Phone<input name="phone" required minlength="10" maxlength="15"></label>
+            <label>Address<input name="address" required minlength="3"></label>
+            <button class="primary" type="submit">Create profile <span>→</span></button>
+          </form>
+        </div>
+        <div id="profile-output" class="output"></div>
+      </section>
+
+      <section class="view" id="history-view">
+        <div class="card form-card compact">
+          <form id="history-form" class="lookup-row">
+            <label>Patient ID
+              <input id="history-patient-id" required placeholder="24-character MongoDB ID">
+            </label>
+            <button class="primary" type="submit">View history</button>
+          </form>
+        </div>
+        <div id="history-output" class="history-list"></div>
+      </section>
+
+      <section class="view" id="doctor-view">
+        <div class="card form-card">
+          <div class="card-heading">
+            <div>
+              <p class="eyebrow">Emergency directory</p>
+              <h2>Register a doctor</h2>
+            </div>
+          </div>
+          <form id="doctor-form" class="two-column">
+            <label>Name<input name="name" required minlength="3"></label>
+            <label>Specialty<input name="specialty" required minlength="3"></label>
+            <label>Phone<input name="phone" required minlength="10" maxlength="20"></label>
+            <label>Email<input name="email" type="email"></label>
+            <label>Hospital<input name="hospital" required minlength="3"></label>
+            <label>Address<input name="address" required minlength="3"></label>
+            <label class="check-label">
+              <input name="available_24x7" type="checkbox"> Available 24×7
+            </label>
+            <button class="primary" type="submit">Register doctor <span>→</span></button>
+          </form>
+        </div>
+        <div id="doctor-output" class="output"></div>
+      </section>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="/app/app.js"></script>
+</body>
+</html>
