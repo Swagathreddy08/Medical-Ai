@@ -3,6 +3,7 @@ const SESSION_KEY = "mediguide_session";
 let session = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
 
 const titleByView = {
+  overview: "Overview",
   assist: "Symptom Assistant",
   profile: "Patient Profile",
   history: "Symptom History",
@@ -59,6 +60,17 @@ function applySession() {
   document.getElementById("account-phone").textContent = session.patient?.phone || "";
   document.getElementById("account-avatar").textContent =
     (session.patient?.name || "P").trim().charAt(0).toUpperCase();
+  document.getElementById("welcome-name").textContent =
+    `Good to see you, ${session.patient?.name || "Patient"}`;
+  document.getElementById("profile-name").textContent = session.patient?.name || "Patient";
+  document.getElementById("profile-phone").textContent = session.patient?.phone || "";
+  document.getElementById("profile-avatar").textContent =
+    (session.patient?.name || "P").trim().charAt(0).toUpperCase();
+  document.getElementById("detail-name").textContent = session.patient?.name || "—";
+  document.getElementById("detail-age").textContent = session.patient?.age ?? "—";
+  document.getElementById("detail-phone").textContent = session.patient?.phone || "—";
+  document.getElementById("detail-address").textContent = session.patient?.address || "—";
+  document.getElementById("detail-patient-id").textContent = patientId;
 }
 
 async function signIn(form) {
@@ -149,35 +161,21 @@ document.getElementById("assistant-form").addEventListener("submit", async (even
 
 document.querySelectorAll(".nav-item").forEach((button) => {
   button.addEventListener("click", () => {
-    document.querySelectorAll(".nav-item").forEach((item) => item.classList.remove("active"));
-    document.querySelectorAll(".view").forEach((view) => view.classList.remove("active"));
-    button.classList.add("active");
-    const view = button.dataset.view;
-    document.getElementById(`${view}-view`).classList.add("active");
-    document.getElementById("page-title").textContent = titleByView[view];
+    openView(button.dataset.view);
   });
 });
 
-document.getElementById("profile-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const payload = Object.fromEntries(new FormData(form));
-  payload.age = Number(payload.age);
-  try {
-    const data = await api("/auth/register", { method: "POST", body: JSON.stringify(payload) });
-    setSession(data);
-    form.reset();
-    document.getElementById("symptom-patient-id").value = data.patient_id;
-    document.getElementById("history-patient-id").value = data.patient_id;
-    document.getElementById("profile-output").innerHTML = `
-      <div class="result-panel">
-        <strong>Patient created</strong><br>
-        Patient ID: <code>${escapeHtml(data.patient_id)}</code>
-      </div>`;
-    showToast("Patient profile created");
-  } catch (error) {
-    showToast(error.message);
-  }
+function openView(view) {
+  document.querySelectorAll(".nav-item").forEach((item) => item.classList.remove("active"));
+  document.querySelectorAll(".view").forEach((section) => section.classList.remove("active"));
+  document.querySelector(`.nav-item[data-view="${view}"]`)?.classList.add("active");
+  document.getElementById(`${view}-view`)?.classList.add("active");
+  document.getElementById("page-title").textContent = titleByView[view] || "MediGuide";
+  if (view === "overview") loadOverviewHistory();
+}
+
+document.querySelectorAll("[data-open-view]").forEach((button) => {
+  button.addEventListener("click", () => openView(button.dataset.openView));
 });
 
 document.getElementById("symptom-form").addEventListener("submit", async (event) => {
@@ -281,3 +279,42 @@ document.getElementById("doctor-form").addEventListener("submit", async (event) 
 });
 
 applySession();
+loadOverviewHistory();
+
+async function loadOverviewHistory() {
+  if (!session?.token || !session.patient_id) return;
+  try {
+    const data = await api(`/retrieve?patient_id=${encodeURIComponent(session.patient_id)}`);
+    const records = data.symptoms_history.slice(0, 3);
+    document.getElementById("history-summary").textContent =
+      `${data.total_records} assessment${data.total_records === 1 ? "" : "s"} recorded`;
+    document.getElementById("overview-history").innerHTML = records.map((record) => `
+      <article class="overview-record">
+        <span class="record-dot ${record.is_emergency ? "emergency" : ""}"></span>
+        <div>
+          <strong>${escapeHtml(record.symtoms)}</strong>
+          <small>${escapeHtml(record.duration)} · ${escapeHtml(record.urgency || "routine")}</small>
+        </div>
+        <b>${escapeHtml(record.classification || "assessment")}</b>
+      </article>`).join("");
+  } catch (_error) {
+    document.getElementById("overview-history").innerHTML =
+      '<div class="overview-empty">No recent assessments yet.</div>';
+  }
+}
+
+async function verifySession() {
+  if (!session?.token) return;
+  try {
+    const data = await api("/auth/me");
+    session.patient = data.patient;
+    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    applySession();
+  } catch (_error) {
+    localStorage.removeItem(SESSION_KEY);
+    session = null;
+    applySession();
+  }
+}
+
+verifySession();

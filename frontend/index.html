@@ -59,7 +59,10 @@
       </div>
 
       <nav class="nav" aria-label="Main navigation">
-        <button class="nav-item active" data-view="assist">
+        <button class="nav-item active" data-view="overview">
+          <span class="nav-icon">⌂</span> Overview
+        </button>
+        <button class="nav-item" data-view="assist">
           <span class="nav-icon">✦</span> Symptom Assistant
         </button>
         <button class="nav-item" data-view="profile">
@@ -92,12 +95,65 @@
       <header class="topbar">
         <div>
           <p class="eyebrow">Healthcare workspace</p>
-          <h1 id="page-title">Symptom Assistant</h1>
+          <h1 id="page-title">Overview</h1>
         </div>
-        <button class="status" type="button"><span></span> Ollama connected</button>
+        <div class="topbar-actions">
+          <button class="status" type="button" id="connection-status"><span></span> Ollama connected</button>
+          <button class="quick-action" type="button" data-open-view="assist">New assessment <b>+</b></button>
+        </div>
       </header>
 
-      <section class="view active" id="assist-view">
+      <section class="view active" id="overview-view">
+        <div class="welcome-banner">
+          <div>
+            <p class="eyebrow">Your health workspace</p>
+            <h2 id="welcome-name">Good to see you</h2>
+            <p>Start an assessment, review your history, or ask MediGuide a health question.</p>
+          </div>
+          <div class="health-orbit" aria-hidden="true">
+            <span class="orbit-ring"></span>
+            <span class="orbit-core">M+</span>
+          </div>
+        </div>
+
+        <div class="dashboard-grid">
+          <button type="button" class="dashboard-card" data-open-view="assist">
+            <span class="dashboard-icon teal">✦</span>
+            <span><strong>Symptom assessment</strong><small>Describe symptoms and get guided next steps</small></span>
+            <b>→</b>
+          </button>
+          <button type="button" class="dashboard-card" data-open-view="history">
+            <span class="dashboard-icon blue">↺</span>
+            <span><strong>Health history</strong><small id="history-summary">View previous symptom assessments</small></span>
+            <b>→</b>
+          </button>
+          <button type="button" class="dashboard-card" data-open-view="profile">
+            <span class="dashboard-icon amber">◎</span>
+            <span><strong>Patient profile</strong><small>Review your registered account details</small></span>
+            <b>→</b>
+          </button>
+        </div>
+
+        <div class="overview-columns">
+          <article class="card recent-card">
+            <div class="card-heading">
+              <div><p class="eyebrow">Recent activity</p><h2>Symptom records</h2></div>
+              <button type="button" class="text-button" data-open-view="history">View all</button>
+            </div>
+            <div id="overview-history" class="overview-history">
+              <div class="overview-empty">No recent assessments yet.</div>
+            </div>
+          </article>
+          <article class="card safety-card">
+            <p class="eyebrow">Safety notice</p>
+            <h2>Need urgent help?</h2>
+            <p>MediGuide provides general guidance and is not a substitute for professional medical care.</p>
+            <div class="emergency-strip"><span>Emergency</span><strong>Call your local emergency number</strong></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="view" id="assist-view">
         <div class="assist-grid">
           <div class="card symptom-card">
             <div class="card-heading">
@@ -141,23 +197,29 @@
       </section>
 
       <section class="view" id="profile-view">
-        <div class="card form-card">
-          <div class="card-heading">
+        <div class="profile-layout">
+          <article class="card profile-hero">
+            <div class="profile-avatar" id="profile-avatar">P</div>
             <div>
-              <p class="eyebrow">Registration</p>
-              <h2>Create patient profile</h2>
+              <p class="eyebrow">Signed-in patient</p>
+              <h2 id="profile-name">Patient</h2>
+              <p id="profile-phone">Phone number</p>
             </div>
-          </div>
-          <form id="profile-form" class="two-column">
-            <label>Name<input name="name" required minlength="3"></label>
-            <label>Age<input name="age" type="number" min="1" required></label>
-            <label>Phone<input name="phone" required minlength="10" maxlength="15"></label>
-            <label>Address<input name="address" required minlength="3"></label>
-            <label>Password<input name="password" type="password" required minlength="8"></label>
-            <button class="primary" type="submit">Create profile <span>→</span></button>
-          </form>
+            <span class="verified-badge">✓ Verified account</span>
+          </article>
+          <article class="card profile-details">
+            <div class="card-heading">
+              <div><p class="eyebrow">Account information</p><h2>Personal details</h2></div>
+            </div>
+            <dl class="detail-grid">
+              <div><dt>Full name</dt><dd id="detail-name">—</dd></div>
+              <div><dt>Age</dt><dd id="detail-age">—</dd></div>
+              <div><dt>Phone</dt><dd id="detail-phone">—</dd></div>
+              <div><dt>Address</dt><dd id="detail-address">—</dd></div>
+              <div class="full-detail"><dt>Patient ID</dt><dd><code id="detail-patient-id">—</code></dd></div>
+            </dl>
+          </article>
         </div>
-        <div id="profile-output" class="output"></div>
       </section>
 
       <section class="view" id="history-view">
