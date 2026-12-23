@@ -37,6 +37,116 @@ function escapeHtml(value) {
   return element.innerHTML;
 }
 
+function setSession(data) {
+  session = { token: data.token, patient_id: data.patient_id, patient: data.patient };
+  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  applySession();
+}
+
+function applySession() {
+  const loggedIn = Boolean(session?.token);
+  document.getElementById("auth-screen").classList.toggle("hidden", loggedIn);
+  document.querySelector(".shell").classList.toggle("authenticated", loggedIn);
+  document.getElementById("assistant-launcher").classList.toggle("visible", loggedIn);
+
+  if (!loggedIn) return;
+
+  const patientId = session.patient_id;
+  ["symptom-patient-id", "history-patient-id"].forEach((id) => {
+    document.getElementById(id).value = patientId;
+  });
+  document.getElementById("account-name").textContent = session.patient?.name || "Patient";
+  document.getElementById("account-phone").textContent = session.patient?.phone || "";
+  document.getElementById("account-avatar").textContent =
+    (session.patient?.name || "P").trim().charAt(0).toUpperCase();
+}
+
+async function signIn(form) {
+  const payload = Object.fromEntries(new FormData(form));
+  const data = await api("/auth/login", { method: "POST", body: JSON.stringify(payload) });
+  setSession(data);
+  form.reset();
+  showToast("Welcome back");
+}
+
+async function register(form) {
+  const payload = Object.fromEntries(new FormData(form));
+  payload.age = Number(payload.age);
+  const data = await api("/auth/register", { method: "POST", body: JSON.stringify(payload) });
+  setSession(data);
+  form.reset();
+  showToast("Patient profile created");
+}
+
+document.querySelectorAll(".auth-tab").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    document.querySelectorAll(".auth-tab").forEach((item) => item.classList.remove("active"));
+    tab.classList.add("active");
+    const loginMode = tab.dataset.authTab === "login";
+    document.getElementById("login-form").hidden = !loginMode;
+    document.getElementById("register-form").hidden = loginMode;
+  });
+});
+
+document.getElementById("login-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  try {
+    await signIn(event.currentTarget);
+  } catch (error) {
+    showToast(error.message);
+  }
+});
+
+document.getElementById("register-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  try {
+    await register(event.currentTarget);
+  } catch (error) {
+    showToast(error.message);
+  }
+});
+
+document.getElementById("logout-button").addEventListener("click", async () => {
+  try {
+    await api("/auth/logout", { method: "POST" });
+  } catch (_error) {
+    // Local logout should still complete if the authentication service is unavailable.
+  }
+  localStorage.removeItem(SESSION_KEY);
+  session = null;
+  applySession();
+  document.getElementById("assistant-panel").classList.remove("open");
+  showToast("Signed out");
+});
+
+const assistantLauncher = document.getElementById("assistant-launcher");
+const assistantPanel = document.getElementById("assistant-panel");
+assistantLauncher.addEventListener("click", () => assistantPanel.classList.toggle("open"));
+document.getElementById("assistant-close").addEventListener("click", () => assistantPanel.classList.remove("open"));
+
+document.getElementById("assistant-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const input = document.getElementById("assistant-input");
+  const message = input.value.trim();
+  if (!message) return;
+
+  const messages = document.getElementById("assistant-messages");
+  messages.insertAdjacentHTML("beforeend", `<div class="assistant-message user">${escapeHtml(message)}</div>`);
+  input.value = "";
+  messages.insertAdjacentHTML("beforeend", `<div class="assistant-message bot typing">MediGuide is thinking...</div>`);
+  messages.scrollTop = messages.scrollHeight;
+
+  try {
+    const data = await api("/assistant/chat", { method: "POST", body: JSON.stringify({ message }) });
+    messages.querySelector(".typing")?.remove();
+    messages.insertAdjacentHTML("beforeend", `<div class="assistant-message bot">${escapeHtml(data.answer)}</div>`);
+  } catch (error) {
+    messages.querySelector(".typing")?.remove();
+    messages.insertAdjacentHTML("beforeend", `<div class="assistant-message bot">${escapeHtml(error.message)}</div>`);
+  }
+  messages.scrollTop = messages.scrollHeight;
+});
+
 document.querySelectorAll(".nav-item").forEach((button) => {
   button.addEventListener("click", () => {
     document.querySelectorAll(".nav-item").forEach((item) => item.classList.remove("active"));
@@ -54,9 +164,11 @@ document.getElementById("profile-form").addEventListener("submit", async (event)
   const payload = Object.fromEntries(new FormData(form));
   payload.age = Number(payload.age);
   try {
-    const data = await api("/create", { method: "POST", body: JSON.stringify(payload) });
+    const data = await api("/auth/register", { method: "POST", body: JSON.stringify(payload) });
+    setSession(data);
     form.reset();
     document.getElementById("symptom-patient-id").value = data.patient_id;
+    document.getElementById("history-patient-id").value = data.patient_id;
     document.getElementById("profile-output").innerHTML = `
       <div class="result-panel">
         <strong>Patient created</strong><br>
@@ -167,3 +279,5 @@ document.getElementById("doctor-form").addEventListener("submit", async (event) 
     showToast(error.message);
   }
 });
+
+applySession();
