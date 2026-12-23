@@ -7,6 +7,47 @@
   <link rel="stylesheet" href="/app/styles.css">
 </head>
 <body>
+  <div class="auth-screen" id="auth-screen">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-mark">M+</div>
+        <div>
+          <strong>MediGuide</strong>
+          <span>AI Health Assistant</span>
+        </div>
+      </div>
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab active" data-auth-tab="login">Sign in</button>
+        <button type="button" class="auth-tab" data-auth-tab="register">Create account</button>
+      </div>
+
+      <form id="login-form" class="auth-form">
+        <div>
+          <p class="eyebrow">Welcome back</p>
+          <h2>Sign in to your account</h2>
+        </div>
+        <label>Phone number<input name="phone" required minlength="10" maxlength="15" autocomplete="tel"></label>
+        <label>Password<input name="password" type="password" required minlength="8" autocomplete="current-password"></label>
+        <button class="primary" type="submit">Sign in <span>→</span></button>
+      </form>
+
+      <form id="register-form" class="auth-form" hidden>
+        <div>
+          <p class="eyebrow">New patient</p>
+          <h2>Create your health profile</h2>
+        </div>
+        <div class="auth-two-column">
+          <label>Name<input name="name" required minlength="3" autocomplete="name"></label>
+          <label>Age<input name="age" type="number" min="1" required></label>
+          <label>Phone<input name="phone" required minlength="10" maxlength="15" autocomplete="tel"></label>
+          <label>Password<input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
+          <label class="full-field">Address<input name="address" required minlength="3" autocomplete="street-address"></label>
+        </div>
+        <button class="primary" type="submit">Create account <span>→</span></button>
+      </form>
+    </div>
+  </div>
+
   <div class="shell">
     <aside class="sidebar">
       <div class="brand">
@@ -31,6 +72,15 @@
           <span class="nav-icon">+</span> Doctor Registry
         </button>
       </nav>
+
+      <div class="account-card" id="account-card">
+        <div class="account-avatar" id="account-avatar">P</div>
+        <div class="account-meta">
+          <strong id="account-name">Patient</strong>
+          <span id="account-phone"></span>
+        </div>
+        <button type="button" id="logout-button" class="icon-button" title="Sign out">↗</button>
+      </div>
 
       <div class="medical-note">
         <span class="note-dot"></span>
@@ -61,7 +111,7 @@
             <form id="symptom-form">
               <label>
                 Patient ID
-                <input id="symptom-patient-id" required placeholder="24-character MongoDB ID">
+                <input id="symptom-patient-id" required readonly>
               </label>
               <label>
                 Symptoms
@@ -103,6 +153,7 @@
             <label>Age<input name="age" type="number" min="1" required></label>
             <label>Phone<input name="phone" required minlength="10" maxlength="15"></label>
             <label>Address<input name="address" required minlength="3"></label>
+            <label>Password<input name="password" type="password" required minlength="8"></label>
             <button class="primary" type="submit">Create profile <span>→</span></button>
           </form>
         </div>
@@ -113,7 +164,7 @@
         <div class="card form-card compact">
           <form id="history-form" class="lookup-row">
             <label>Patient ID
-              <input id="history-patient-id" required placeholder="24-character MongoDB ID">
+              <input id="history-patient-id" required readonly>
             </label>
             <button class="primary" type="submit">View history</button>
           </form>
@@ -146,6 +197,26 @@
       </section>
     </main>
   </div>
+  <button type="button" class="assistant-launcher" id="assistant-launcher" aria-label="Open MediGuide assistant">
+    <span class="launcher-pulse"></span>
+    <span>✦</span>
+  </button>
+  <aside class="assistant-panel" id="assistant-panel" aria-label="MediGuide help assistant">
+    <header>
+      <div>
+        <span class="assistant-status"><i></i> Online</span>
+        <strong>MediGuide Assistant</strong>
+      </div>
+      <button type="button" id="assistant-close" aria-label="Close assistant">×</button>
+    </header>
+    <div class="assistant-messages" id="assistant-messages">
+      <div class="assistant-message bot">Hello! Ask me a general health question. For emergencies, contact local emergency services immediately.</div>
+    </div>
+    <form id="assistant-form">
+      <input id="assistant-input" required maxlength="2000" placeholder="Ask a health question..." autocomplete="off">
+      <button type="submit" aria-label="Send message">→</button>
+    </form>
+  </aside>
   <div id="toast" class="toast" role="status"></div>
   <script src="/app/app.js"></script>
 </body>

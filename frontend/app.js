@@ -1,4 +1,6 @@
 const API = "";
+const SESSION_KEY = "mediguide_session";
+let session = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
 
 const titleByView = {
   assist: "Symptom Assistant",
@@ -15,9 +17,11 @@ function showToast(message) {
 }
 
 async function api(path, options = {}) {
+  const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+  if (session?.token) headers.Authorization = `Bearer ${session.token}`;
   const response = await fetch(API + path, {
     ...options,
-    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+    headers,
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {

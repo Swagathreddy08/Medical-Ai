@@ -112,7 +112,8 @@ def login(credentials: login_request):
 
 
 @path.get("/auth/me")
-def current_patient(patient: dict = Header(default=None)):
+def current_patient(authorization: str | None = Header(default=None)):
+    patient = _require_session(authorization)
     return {"patient": patient}
 
 
