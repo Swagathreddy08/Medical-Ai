@@ -21,9 +21,11 @@ try:
     patients_collection = database["patients"]
     symptoms_collection = database["symptoms"]
     doctors_collection = database["doctors"]
+    sessions_collection = database["sessions"]
 except PyMongoError:
     client = None
     database = None
     patients_collection = UnavailableCollection()
     symptoms_collection = UnavailableCollection()
     doctors_collection = UnavailableCollection()
+    sessions_collection = UnavailableCollection()

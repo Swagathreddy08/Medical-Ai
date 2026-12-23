@@ -9,6 +9,7 @@ class pcreate(BaseModel):
     age: int = Field(gt=0)
     phone: str = Field(min_length=10, max_length=15)
     address: str = Field(min_length=3)
+    password: str = Field(min_length=8, max_length=128)
 
 
 class pupdate(BaseModel):
