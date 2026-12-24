@@ -407,23 +407,27 @@ Create a `.env` file in the project root.
 MONGODB_URL=your_mongodb_connection_string
 DATABASE_NAME=mediguide
 AI_API_KEY=your_ai_api_key
-REDIS_URL=redis://127.0.0.1:6379/0
+REDIS_PASSWORD=use-a-long-random-url-safe-password
+DOCTOR_ADMIN_API_KEY=use-a-separate-long-random-secret
+OLLAMA_BASE_URL=http://127.0.0.1:11434
+OLLAMA_MODEL=qwen3.5:0.8b
 ```
 
 Never commit actual API keys, database credentials, or sensitive patient information to GitHub.
 
 ### 7. Run the Application
 
-Start Redis and the symptom worker:
+Start the API, authenticated Redis, and the retrying symptom worker:
 
 ```bash
-docker compose up -d redis
-python workers/symptom_worker.py
+docker compose up --build -d
 ```
 
-```bash
-uvicorn main:app --reload
-```
+In local development without Docker, start Redis with a password and set `REDIS_URL` to its authenticated URL, run `python workers/symptom_worker.py`, then run `uvicorn main:app --reload`. Redis is bound to localhost in the Compose setup; do not expose port 6379 publicly.
+
+Symptom jobs use Redis Streams with pending-job recovery, bounded retries, and a dead-letter stream. MongoDB remains authoritative for patient accounts, login sessions, and completed symptom history; the UI falls back to synchronous assessment if the Redis queue is unavailable.
+
+Doctor registration is restricted to administrators. Send the configured key using the `X-Admin-API-Key` header when calling `POST /doctors`. The browser UI intentionally does not expose doctor registration.
 
 ### 8. Explore API Documentation
 

@@ -1,4 +1,5 @@
 import os
+import threading
 from dotenv import load_dotenv
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
@@ -29,3 +30,28 @@ except PyMongoError:
     symptoms_collection = UnavailableCollection()
     doctors_collection = UnavailableCollection()
     sessions_collection = UnavailableCollection()
+
+_indexes_initialized = False
+_indexes_lock = threading.Lock()
+
+def ensure_indexes() -> None:
+    global _indexes_initialized
+    if _indexes_initialized:
+        return
+
+    with _indexes_lock:
+        if _indexes_initialized:
+            return
+        patients_collection.create_index("phone", unique=True)
+        sessions_collection.create_index("token", unique=True)
+        sessions_collection.create_index("patient_id")
+        sessions_collection.create_index("expires_at", expireAfterSeconds=0)
+        symptoms_collection.create_index(
+            "queue_job_id",
+            unique=True,
+            sparse=True,
+        )
+        symptoms_collection.create_index(
+            [("patient_id", 1), ("created_at", -1)],
+        )
+        _indexes_initialized = True

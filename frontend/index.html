@@ -235,27 +235,11 @@
       </section>
 
       <section class="view" id="doctor-view">
-        <div class="card form-card">
-          <div class="card-heading">
-            <div>
-              <p class="eyebrow">Emergency directory</p>
-              <h2>Register a doctor</h2>
-            </div>
-          </div>
-          <form id="doctor-form" class="two-column">
-            <label>Name<input name="name" required minlength="3"></label>
-            <label>Specialty<input name="specialty" required minlength="3"></label>
-            <label>Phone<input name="phone" required minlength="10" maxlength="20"></label>
-            <label>Email<input name="email" type="email"></label>
-            <label>Hospital<input name="hospital" required minlength="3"></label>
-            <label>Address<input name="address" required minlength="3"></label>
-            <label class="check-label">
-              <input name="available_24x7" type="checkbox"> Available 24×7
-            </label>
-            <button class="primary" type="submit">Register doctor <span>→</span></button>
-          </form>
+        <div class="card form-card doctor-admin-notice">
+          <p class="eyebrow">Emergency directory</p>
+          <h2>Doctor registry is managed by administrators</h2>
+          <p>For safety, only authorized administrators can add or update doctors shown in emergency recommendations.</p>
         </div>
-        <div id="doctor-output" class="output"></div>
       </section>
     </main>
   </div>

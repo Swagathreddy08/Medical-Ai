@@ -1,6 +1,15 @@
 const API = "";
 const SESSION_KEY = "mediguide_session";
-let session = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+let session = null;
+try {
+  session = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+} catch (_error) {
+  localStorage.removeItem(SESSION_KEY);
+}
+if (!session || typeof session.token !== "string" || typeof session.patient_id !== "string") {
+  session = null;
+  localStorage.removeItem(SESSION_KEY);
+}
 
 const titleByView = {
   overview: "Overview",
@@ -27,7 +36,9 @@ async function api(path, options = {}) {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     const detail = typeof data.detail === "string" ? data.detail : "Request failed";
-    throw new Error(detail);
+    const error = new Error(detail);
+    error.status = response.status;
+    throw error;
   }
   return data;
 }
@@ -119,16 +130,19 @@ document.getElementById("register-form").addEventListener("submit", async (event
 });
 
 document.getElementById("logout-button").addEventListener("click", async () => {
+  let serverRevoked = true;
   try {
     await api("/auth/logout", { method: "POST" });
   } catch (_error) {
-    // Local logout should still complete if the authentication service is unavailable.
+    serverRevoked = false;
   }
   localStorage.removeItem(SESSION_KEY);
   session = null;
   applySession();
   document.getElementById("assistant-panel").classList.remove("open");
-  showToast("Signed out");
+  showToast(serverRevoked
+    ? "Signed out"
+    : "Signed out on this device; the server could not revoke the session");
 });
 
 const assistantLauncher = document.getElementById("assistant-launcher");
@@ -191,21 +205,33 @@ document.getElementById("symptom-form").addEventListener("submit", async (event)
   };
 
   try {
-    const queued = await api("/symptoms/queue", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
     let data;
-    for (let attempt = 0; attempt < 60; attempt += 1) {
-      await new Promise((resolve) => window.setTimeout(resolve, 1000));
-      const polled = await api(`/symptoms/jobs/${encodeURIComponent(queued.job_id)}`);
-      if (polled.status === "completed") {
-        data = polled.result;
-        break;
+    try {
+      const queued = await api("/symptoms/queue", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      for (let attempt = 0; attempt < 60; attempt += 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 1000));
+        const polled = await api(`/symptoms/jobs/${encodeURIComponent(queued.job_id)}`);
+        if (polled.status === "completed") {
+          data = polled.result;
+          break;
+        }
+        if (polled.status === "failed") {
+          throw new Error(polled.result?.detail || "Symptom assessment failed");
+        }
       }
-      if (polled.status === "failed") {
-        throw new Error(polled.result?.detail || "Symptom assessment failed");
+    } catch (error) {
+      if (error.message !== "Redis queue is unavailable" &&
+          error.message !== "Could not queue symptom assessment") {
+        throw error;
       }
+      data = await api("/symptoms/submit", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      showToast("Redis is unavailable; completed assessment directly");
     }
     if (!data) throw new Error("The assessment is still processing. Please try again shortly.");
     const classification = data.classification;
@@ -264,30 +290,6 @@ document.getElementById("history-form").addEventListener("submit", async (event)
   } catch (error) {
     document.getElementById("history-output").innerHTML =
       `<div class="result-panel">${escapeHtml(error.message)}</div>`;
-  }
-});
-
-document.getElementById("doctor-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const payload = Object.fromEntries(new FormData(form));
-  payload.available_24x7 = form.elements.available_24x7.checked;
-  payload.email = payload.email || null;
-
-  try {
-    const data = await api("/doctors", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-    form.reset();
-    document.getElementById("doctor-output").innerHTML = `
-      <div class="result-panel">
-        <strong>${escapeHtml(data.doctor.name)} registered</strong><br>
-        Doctor ID: <code>${escapeHtml(data.doctor_id)}</code>
-      </div>`;
-    showToast("Doctor registered");
-  } catch (error) {
-    showToast(error.message);
   }
 });
 

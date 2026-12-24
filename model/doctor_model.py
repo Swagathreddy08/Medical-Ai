@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timezone
 
 from database.connection import doctors_collection
@@ -13,14 +14,18 @@ def create_doctor(doctor_data: dict) -> str:
 
 
 def find_emergency_doctors(specialty: str) -> list[dict]:
+    specialty_pattern = re.escape(specialty.strip()[:100]) or "General Medicine"
     query = {
         "$or": [
-            {"available_24x7": True},
-            {"specialty": {"$regex": specialty, "$options": "i"}},
+            {"specialty": {"$regex": specialty_pattern, "$options": "i"}},
             {"specialty": {"$regex": "emergency", "$options": "i"}},
         ]
     }
-    records = list(doctors_collection.find(query).limit(10))
+    records = list(
+        doctors_collection.find(query)
+        .sort("available_24x7", -1)
+        .limit(10)
+    )
     for record in records:
         record["_id"] = str(record["_id"])
         record.pop("created_at", None)
