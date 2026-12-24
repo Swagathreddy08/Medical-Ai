@@ -191,10 +191,23 @@ document.getElementById("symptom-form").addEventListener("submit", async (event)
   };
 
   try {
-    const data = await api("/symptoms/submit", {
+    const queued = await api("/symptoms/queue", {
       method: "POST",
       body: JSON.stringify(payload),
     });
+    let data;
+    for (let attempt = 0; attempt < 60; attempt += 1) {
+      await new Promise((resolve) => window.setTimeout(resolve, 1000));
+      const polled = await api(`/symptoms/jobs/${encodeURIComponent(queued.job_id)}`);
+      if (polled.status === "completed") {
+        data = polled.result;
+        break;
+      }
+      if (polled.status === "failed") {
+        throw new Error(polled.result?.detail || "Symptom assessment failed");
+      }
+    }
+    if (!data) throw new Error("The assessment is still processing. Please try again shortly.");
     const classification = data.classification;
     const emergency = data.emergency;
     const doctorCards = emergency?.doctors?.length

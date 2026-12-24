@@ -1,4 +1,5 @@
 import hashlib
+import json
 import logging
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -10,6 +11,7 @@ from pymongo.errors import PyMongoError
 from SCHEMA.pcreate_schema import pcreate, pupdate
 from SCHEMA.auth_schema import assistant_request, login_request
 from database.connection import patients_collection, sessions_collection
+from database.redis_connection import redis_client
 from services.ai_service import AIServiceError, generate_response
 
 logger = logging.getLogger(__name__)
@@ -27,12 +29,27 @@ def _hash_password(password: str, salt: str) -> str:
 
 def _create_session(patient_id: str) -> str:
     token = secrets.token_urlsafe(32)
-    sessions_collection.insert_one({
-        "token": token,
-        "patient_id": patient_id,
-        "created_at": datetime.now(timezone.utc),
-        "expires_at": datetime.now(timezone.utc) + timedelta(days=7),
-    })
+    try:
+        if redis_client is not None:
+            redis_client.setex(
+                f"mediguide:session:{token}",
+                timedelta(days=7),
+                patient_id,
+            )
+        else:
+            sessions_collection.insert_one({
+                "token": token,
+                "patient_id": patient_id,
+                "created_at": datetime.now(timezone.utc),
+                "expires_at": datetime.now(timezone.utc) + timedelta(days=7),
+            })
+    except Exception:
+        sessions_collection.insert_one({
+            "token": token,
+            "patient_id": patient_id,
+            "created_at": datetime.now(timezone.utc),
+            "expires_at": datetime.now(timezone.utc) + timedelta(days=7),
+        })
     return token
 
 
@@ -42,28 +59,58 @@ def _require_session(authorization: str | None = Header(default=None)) -> dict:
 
     token = authorization.removeprefix("Bearer ").strip()
     try:
+        if redis_client is not None:
+            patient_id = redis_client.get(f"mediguide:session:{token}")
+            if not patient_id:
+                raise HTTPException(status_code=401, detail="Session expired or invalid")
+        else:
+            session = sessions_collection.find_one({
+                "token": token,
+                "expires_at": {"$gt": datetime.now(timezone.utc)},
+            })
+            if session is None:
+                raise HTTPException(status_code=401, detail="Session expired or invalid")
+            patient_id = session["patient_id"]
+    except PyMongoError as exc:
+        logger.exception("Unable to validate login session")
+        raise HTTPException(status_code=503, detail="Authentication service is unavailable") from exc
+    except HTTPException:
+        raise
+    except Exception:
         session = sessions_collection.find_one({
             "token": token,
             "expires_at": {"$gt": datetime.now(timezone.utc)},
         })
-    except PyMongoError as exc:
-        logger.exception("Unable to validate login session")
-        raise HTTPException(status_code=503, detail="Authentication service is unavailable") from exc
-
-    if session is None:
-        raise HTTPException(status_code=401, detail="Session expired or invalid")
-
-    patient_id = session["patient_id"]
+        if session is None:
+            raise HTTPException(status_code=401, detail="Session expired or invalid")
+        patient_id = session["patient_id"]
     if not ObjectId.is_valid(patient_id):
         raise HTTPException(status_code=401, detail="Session expired or invalid")
 
-    patient = patients_collection.find_one({"_id": ObjectId(patient_id)})
+    patient = None
+    cache_key = f"mediguide:patient:{patient_id}"
+    try:
+        if redis_client is not None:
+            cached = redis_client.get(cache_key)
+            if cached:
+                patient = json.loads(cached)
+    except Exception:
+        patient = None
+
+    if patient is None:
+        patient = patients_collection.find_one({"_id": ObjectId(patient_id)})
+
     if patient is None:
         raise HTTPException(status_code=401, detail="Patient account not found")
 
     patient["_id"] = str(patient["_id"])
     patient.pop("password_hash", None)
     patient.pop("password_salt", None)
+    try:
+        if redis_client is not None:
+            redis_client.setex(cache_key, 300, json.dumps(patient))
+    except Exception:
+        pass
     return patient
 
 
@@ -121,6 +168,11 @@ def current_patient(authorization: str | None = Header(default=None)):
 def logout(authorization: str | None = Header(default=None)):
     if authorization and authorization.startswith("Bearer "):
         token = authorization.removeprefix("Bearer ").strip()
+        try:
+            if redis_client is not None:
+                redis_client.delete(f"mediguide:session:{token}")
+        except Exception:
+            pass
         sessions_collection.delete_many({"token": token})
     return {"message": "Logged out"}
 

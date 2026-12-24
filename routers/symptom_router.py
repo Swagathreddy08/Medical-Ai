@@ -1,6 +1,8 @@
 
 import logging
 import os
+import uuid
+import json
 from dotenv import load_dotenv
 load_dotenv()
 from bson import ObjectId
@@ -13,6 +15,7 @@ from model.symptom_model import create_symptom, get_patient_symptoms
 from AI.intent import classify_intent
 from AI.emergency import EMERGENCY_MESSAGE
 from model.doctor_model import find_emergency_doctors
+from database.redis_connection import redis_client
 
 logger = logging.getLogger(__name__)
 path2 = APIRouter()
@@ -62,6 +65,54 @@ def trial():
         except Exception as e:
             print("ERROR TYPE:", type(e).__name__)
             print("ERROR MESSAGE:", str(e))
+
+@path2.post("/symptoms/queue")
+async def queue_symptom_assessment(symptoms: symtomsinfo):
+    if redis_client is None:
+        raise HTTPException(status_code=503, detail="Redis queue is unavailable")
+
+    _require_patient(symptoms.patient_id)
+    job_id = uuid.uuid4().hex
+    job = {
+        "job_id": job_id,
+        "patient_id": symptoms.patient_id,
+        "symtoms": symptoms.symtoms,
+        "duration": symptoms.duration,
+    }
+
+    try:
+        redis_client.hset(
+            f"mediguide:job:{job_id}",
+            mapping={"status": "queued", "result": ""},
+        )
+        redis_client.expire(f"mediguide:job:{job_id}", 3600)
+        redis_client.lpush("mediguide:symptom-jobs", json.dumps(job))
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Could not queue symptom assessment") from exc
+
+    return {"job_id": job_id, "status": "queued"}
+
+
+@path2.get("/symptoms/jobs/{job_id}")
+def get_symptom_job(job_id: str):
+    if redis_client is None:
+        raise HTTPException(status_code=503, detail="Redis queue is unavailable")
+
+    try:
+        job = redis_client.hgetall(f"mediguide:job:{job_id}")
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Could not retrieve symptom job") from exc
+
+    if not job:
+        raise HTTPException(status_code=404, detail="Symptom job not found")
+
+    result = job.get("result")
+    return {
+        "job_id": job_id,
+        "status": job.get("status", "unknown"),
+        "result": json.loads(result) if result else None,
+    }
+
 
 @path2.post("/symptoms/submit")
 async def submit_symptoms(symptoms: symtomsinfo):

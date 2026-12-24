@@ -407,11 +407,19 @@ Create a `.env` file in the project root.
 MONGODB_URL=your_mongodb_connection_string
 DATABASE_NAME=mediguide
 AI_API_KEY=your_ai_api_key
+REDIS_URL=redis://127.0.0.1:6379/0
 ```
 
 Never commit actual API keys, database credentials, or sensitive patient information to GitHub.
 
 ### 7. Run the Application
+
+Start Redis and the symptom worker:
+
+```bash
+docker compose up -d redis
+python workers/symptom_worker.py
+```
 
 ```bash
 uvicorn main:app --reload

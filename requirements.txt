@@ -5,3 +5,4 @@ PyMongo	4.20.0
 Pydantic	2.14.3
 python-dotenv	1.2.4
 httpx	0.29.0
+redis	6.4.0
