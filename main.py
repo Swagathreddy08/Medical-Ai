@@ -1,6 +1,9 @@
 
 import logging
+import time
+import uuid
 from contextlib import asynccontextmanager
+from collections import defaultdict
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -15,6 +18,7 @@ from routers.symptom_router import path2
 from routers.doctor_router import path3
 
 logger = logging.getLogger(__name__)
+_rate_windows: defaultdict[str, list[float]] = defaultdict(list)
 
 
 @asynccontextmanager
@@ -25,6 +29,8 @@ async def lifespan(app: FastAPI):
     except PyMongoError:
         logger.exception("Database indexes could not be initialized; database-backed routes will be unavailable")
     yield
+    if mongo_client is not None:
+        mongo_client.close()
 
 
 app = FastAPI(
@@ -49,7 +55,61 @@ async def security_headers(request: Request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; script-src 'self'; style-src 'self'; "
+        "img-src 'self' data:; connect-src 'self'; object-src 'none'; "
+        "base-uri 'self'; frame-ancestors 'none'"
+    )
+    response.headers["Cache-Control"] = "no-store"
     return response
+
+
+@app.middleware("http")
+async def request_context(request: Request, call_next):
+    request_id = request.headers.get("X-Request-ID", uuid.uuid4().hex)
+    started = time.perf_counter()
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = request_id
+    logger.info(
+        "request_completed",
+        extra={
+            "request_id": request_id,
+            "method": request.method,
+            "path": request.url.path,
+            "status_code": response.status_code,
+            "duration_ms": round((time.perf_counter() - started) * 1000, 2),
+        },
+    )
+    return response
+
+
+@app.middleware("http")
+async def auth_rate_limit(request: Request, call_next):
+    protected = (
+        request.method == "POST"
+        and request.url.path in {"/auth/login", "/auth/register", "/assistant/chat"}
+    )
+    if not protected:
+        return await call_next(request)
+
+    now = time.monotonic()
+    forwarded = request.headers.get("X-Forwarded-For")
+    client_ip = (
+        forwarded.split(",", 1)[0].strip()
+        if forwarded
+        else request.client.host if request.client else "unknown"
+    )
+    key = f"{client_ip}:{request.url.path}"
+    events = [timestamp for timestamp in _rate_windows[key] if now - timestamp < 60]
+    if len(events) >= 20:
+        return JSONResponse(
+            status_code=429,
+            headers={"Retry-After": "60"},
+            content={"detail": "Too many requests. Please try again shortly."},
+        )
+    events.append(now)
+    _rate_windows[key] = events
+    return await call_next(request)
 
 
 @app.get("/health/live")

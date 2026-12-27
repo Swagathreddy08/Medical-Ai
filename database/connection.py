@@ -5,8 +5,7 @@ from pymongo import MongoClient
 from pymongo.errors import PyMongoError
 load_dotenv()
 MONGO_URI = os.getenv("MONGODB_URL")
-if not MONGO_URI:
-    raise ValueError("MONGO_URI is missing from .env file")
+DATABASE_NAME = os.getenv("DATABASE_NAME", "mediguide")
 
 
 class UnavailableCollection:
@@ -17,8 +16,10 @@ class UnavailableCollection:
 
 
 try:
+    if not MONGO_URI:
+        raise PyMongoError("MONGO_URI is missing from .env file")
     client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=5000)
-    database = client["mediguide"]
+    database = client[DATABASE_NAME]
     patients_collection = database["patients"]
     symptoms_collection = database["symptoms"]
     doctors_collection = database["doctors"]

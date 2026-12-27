@@ -1,6 +1,7 @@
 import asyncio
 import os
 import unittest
+import hashlib
 from unittest.mock import patch
 
 from bson import ObjectId
@@ -28,6 +29,34 @@ class ApplicationModernizationTests(unittest.TestCase):
 
         self.assertEqual(response.headers["x-content-type-options"], "nosniff")
         self.assertEqual(response.headers["x-frame-options"], "DENY")
+        self.assertIn("frame-ancestors 'none'", response.headers["content-security-policy"])
+        self.assertEqual(response.headers["cache-control"], "no-store")
+
+
+class PasswordHardeningTests(unittest.TestCase):
+    def test_modern_password_format_is_verified(self):
+        salt = "test-salt"
+        password = "strong-password"
+        patient = {
+            "password_salt": salt,
+            "password_hash": Prouter._encoded_password(password, salt),
+        }
+
+        self.assertTrue(Prouter._verify_password(password, patient))
+        self.assertFalse(Prouter._verify_password("wrong-password", patient))
+
+    def test_legacy_password_hash_is_accepted_for_migration(self):
+        salt = "test-salt"
+        password = "legacy-password"
+        legacy_hash = hashlib.pbkdf2_hmac(
+            "sha256",
+            password.encode("utf-8"),
+            salt.encode("utf-8"),
+            120_000,
+        ).hex()
+        patient = {"password_salt": salt, "password_hash": legacy_hash}
+
+        self.assertTrue(Prouter._verify_password(password, patient))
 
 
 class AuthenticationTests(unittest.TestCase):

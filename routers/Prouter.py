@@ -20,6 +20,7 @@ from services.ai_service import AIServiceError, generate_response
 
 logger = logging.getLogger(__name__)
 path = APIRouter()
+PBKDF2_ITERATIONS = 600_000
 
 
 def _hash_password(password: str, salt: str) -> str:
@@ -27,8 +28,43 @@ def _hash_password(password: str, salt: str) -> str:
         "sha256",
         password.encode("utf-8"),
         salt.encode("utf-8"),
+        PBKDF2_ITERATIONS,
+    ).hex()
+
+
+def _encoded_password(password: str, salt: str) -> str:
+    return f"pbkdf2_sha256${PBKDF2_ITERATIONS}${_hash_password(password, salt)}"
+
+
+def _verify_password(password: str, patient: dict) -> bool:
+    stored = patient.get("password_hash")
+    salt = patient.get("password_salt")
+    if not isinstance(stored, str) or not isinstance(salt, str):
+        return False
+
+    if "$" in stored:
+        algorithm, iterations, digest = stored.split("$", 2)
+        if algorithm != "pbkdf2_sha256":
+            return False
+        try:
+            iteration_count = int(iterations)
+        except ValueError:
+            return False
+        candidate = hashlib.pbkdf2_hmac(
+            "sha256",
+            password.encode("utf-8"),
+            salt.encode("utf-8"),
+            iteration_count,
+        ).hex()
+        return secrets.compare_digest(candidate, digest)
+
+    candidate = hashlib.pbkdf2_hmac(
+        "sha256",
+        password.encode("utf-8"),
+        salt.encode("utf-8"),
         120_000,
     ).hex()
+    return secrets.compare_digest(candidate, stored)
 
 
 @path.post("/auth/register")
@@ -43,7 +79,7 @@ def register(patient: pcreate):
     password = patient_data.pop("password")
     salt = secrets.token_hex(16)
     patient_data["password_salt"] = salt
-    patient_data["password_hash"] = _hash_password(password, salt)
+    patient_data["password_hash"] = _encoded_password(password, salt)
 
     try:
         result = patients_collection.insert_one(patient_data)
@@ -74,8 +110,19 @@ def login(credentials: login_request):
 
     salt = patient.get("password_salt")
     expected = patient.get("password_hash")
-    if not salt or not expected or not secrets.compare_digest(_hash_password(credentials.password, salt), expected):
+    if not _verify_password(credentials.password, patient):
         raise HTTPException(status_code=401, detail="Invalid phone number or password")
+
+    stored = patient.get("password_hash")
+    if not isinstance(stored, str) or not stored.startswith("pbkdf2_sha256$"):
+        try:
+            salt = patient["password_salt"]
+            patients_collection.update_one(
+                {"_id": patient["_id"]},
+                {"$set": {"password_hash": _encoded_password(credentials.password, salt)}},
+            )
+        except PyMongoError:
+            logger.warning("Could not upgrade legacy password hash")
 
     patient_id = str(patient["_id"])
     token = create_session(patient_id)
