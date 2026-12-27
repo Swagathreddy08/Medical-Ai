@@ -356,7 +356,7 @@ AI-generated information must not be treated as a medical diagnosis. Emergency s
 
 ### Prerequisites
 
-- Python 3.10+
+- Python 3.14+
 - MongoDB
 - Git
 - Code editor (VS Code recommended)

@@ -5,11 +5,29 @@ from unittest.mock import patch
 
 from bson import ObjectId
 from fastapi import HTTPException
+from fastapi.testclient import TestClient
 
 from SCHEMA.symptom_schema import symtomsinfo
 from routers import Prouter, doctor_router, symptom_router
 from services import auth_service
 from workers import symptom_worker
+from main import app
+
+
+class ApplicationModernizationTests(unittest.TestCase):
+    def test_liveness_endpoint_is_available(self):
+        with TestClient(app) as client:
+            response = client.get("/health/live")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"status": "alive"})
+
+    def test_security_headers_are_applied(self):
+        with TestClient(app) as client:
+            response = client.get("/health/live")
+
+        self.assertEqual(response.headers["x-content-type-options"], "nosniff")
+        self.assertEqual(response.headers["x-frame-options"], "DENY")
 
 
 class AuthenticationTests(unittest.TestCase):
