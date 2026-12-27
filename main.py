@@ -1,11 +1,14 @@
 
 import logging
+import os
 import time
 import uuid
 from contextlib import asynccontextmanager
 from collections import defaultdict
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pymongo.errors import PyMongoError
@@ -19,6 +22,12 @@ from routers.doctor_router import path3
 
 logger = logging.getLogger(__name__)
 _rate_windows: defaultdict[str, list[float]] = defaultdict(list)
+ENVIRONMENT = os.getenv("ENVIRONMENT", "development").strip().lower()
+CORS_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("CORS_ORIGINS", "http://localhost:8000").split(",")
+    if origin.strip()
+]
 
 
 @asynccontextmanager
@@ -31,17 +40,28 @@ async def lifespan(app: FastAPI):
     yield
     if mongo_client is not None:
         mongo_client.close()
+    if redis_client is not None:
+        redis_client.close()
 
 
 app = FastAPI(
     title="MediGuide AI",
     description="AI-powered healthcare assistance backend",
     version="2.0.0",
-    docs_url="/docs",
-    redoc_url="/redoc",
+    docs_url="/docs" if ENVIRONMENT != "production" else None,
+    redoc_url="/redoc" if ENVIRONMENT != "production" else None,
     lifespan=lifespan,
 )
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_headers=["Authorization", "Content-Type", "X-Request-ID", "X-Admin-API-Key"],
+    expose_headers=["X-Request-ID"],
+)
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.include_router(path)
 app.include_router(path2)
 app.include_router(path3)

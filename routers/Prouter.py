@@ -108,13 +108,14 @@ def login(credentials: login_request):
     if patient is None:
         raise HTTPException(status_code=401, detail="Invalid phone number or password")
 
-    salt = patient.get("password_salt")
-    expected = patient.get("password_hash")
     if not _verify_password(credentials.password, patient):
         raise HTTPException(status_code=401, detail="Invalid phone number or password")
 
     stored = patient.get("password_hash")
-    if not isinstance(stored, str) or not stored.startswith("pbkdf2_sha256$"):
+    needs_hash_upgrade = not isinstance(stored, str) or not stored.startswith(
+        f"pbkdf2_sha256${PBKDF2_ITERATIONS}$"
+    )
+    if needs_hash_upgrade:
         try:
             salt = patient["password_salt"]
             patients_collection.update_one(
