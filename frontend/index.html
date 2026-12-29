@@ -210,6 +210,7 @@
           <article class="card profile-details">
             <div class="card-heading">
               <div><p class="eyebrow">Account information</p><h2>Personal details</h2></div>
+              <button type="button" class="text-button" id="edit-profile-button">Edit profile</button>
             </div>
             <dl class="detail-grid">
               <div><dt>Full name</dt><dd id="detail-name">—</dd></div>
@@ -218,6 +219,18 @@
               <div><dt>Address</dt><dd id="detail-address">—</dd></div>
               <div class="full-detail"><dt>Patient ID</dt><dd><code id="detail-patient-id">—</code></dd></div>
             </dl>
+            <form id="profile-edit-form" class="profile-edit-form" hidden>
+              <div class="auth-two-column">
+                <label>Name<input name="name" required minlength="3" autocomplete="name"></label>
+                <label>Age<input name="age" type="number" min="1" required></label>
+                <label>Phone<input name="phone" required minlength="10" maxlength="15" autocomplete="tel"></label>
+                <label>Address<input name="address" required minlength="3" autocomplete="street-address"></label>
+              </div>
+              <div class="profile-edit-actions">
+                <button type="button" class="secondary" id="cancel-profile-edit">Cancel</button>
+                <button type="submit" class="primary">Save changes</button>
+              </div>
+            </form>
           </article>
         </div>
       </section>

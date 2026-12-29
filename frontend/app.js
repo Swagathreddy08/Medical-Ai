@@ -145,6 +145,52 @@ document.getElementById("logout-button").addEventListener("click", async () => {
     : "Signed out on this device; the server could not revoke the session");
 });
 
+const editProfileButton = document.getElementById("edit-profile-button");
+const profileEditForm = document.getElementById("profile-edit-form");
+
+function setProfileEditMode(editing) {
+  profileEditForm.hidden = !editing;
+  editProfileButton.hidden = editing;
+  if (!editing || !session?.patient) return;
+
+  profileEditForm.elements.name.value = session.patient.name || "";
+  profileEditForm.elements.age.value = session.patient.age ?? "";
+  profileEditForm.elements.phone.value = session.patient.phone || "";
+  profileEditForm.elements.address.value = session.patient.address || "";
+}
+
+editProfileButton.addEventListener("click", () => setProfileEditMode(true));
+document.getElementById("cancel-profile-edit").addEventListener("click", () => setProfileEditMode(false));
+
+profileEditForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!session?.patient_id) return;
+
+  const submitButton = profileEditForm.querySelector('button[type="submit"]');
+  submitButton.disabled = true;
+  submitButton.textContent = "Saving...";
+
+  const payload = Object.fromEntries(new FormData(profileEditForm));
+  payload.age = Number(payload.age);
+
+  try {
+    await api(`/profile/${encodeURIComponent(session.patient_id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+    session.patient = { ...session.patient, ...payload };
+    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    applySession();
+    setProfileEditMode(false);
+    showToast("Profile updated");
+  } catch (error) {
+    showToast(error.message);
+  } finally {
+    submitButton.disabled = false;
+    submitButton.textContent = "Save changes";
+  }
+});
+
 const assistantLauncher = document.getElementById("assistant-launcher");
 const assistantPanel = document.getElementById("assistant-panel");
 assistantLauncher.addEventListener("click", () => assistantPanel.classList.toggle("open"));
@@ -281,6 +327,11 @@ document.getElementById("history-form").addEventListener("submit", async (event)
   const patientId = document.getElementById("history-patient-id").value.trim();
   try {
     const data = await api(`/retrieve?patient_id=${encodeURIComponent(patientId)}`);
+    if (data.total_records === 0) {
+      document.getElementById("history-output").innerHTML =
+        '<div class="result-panel overview-empty">No symptom assessments recorded yet.</div>';
+      return;
+    }
     document.getElementById("history-output").innerHTML = data.symptoms_history.map((record) => `
       <article class="history-item">
         <strong>${escapeHtml(record.symtoms)}</strong>

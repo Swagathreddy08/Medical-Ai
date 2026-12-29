@@ -9,7 +9,7 @@ from collections import defaultdict
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pymongo.errors import PyMongoError
 from redis.exceptions import RedisError
@@ -170,7 +170,4 @@ def readiness():
 
 @app.get("/")
 def home():
-    return {
-        "application": "MediGuide AI",
-        "status": "running"
-    }
+    return RedirectResponse(url="/app/", status_code=307)

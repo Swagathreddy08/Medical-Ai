@@ -15,6 +15,14 @@ class pcreate(BaseModel):
 class pupdate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
+    name: str | None = Field(
+        default=None,
+        min_length=3
+    )
+    age: int | None = Field(
+        default=None,
+        gt=0
+    )
     phone: str | None = Field(
         default=None,
         min_length=10,

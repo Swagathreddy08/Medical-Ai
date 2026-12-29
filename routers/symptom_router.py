@@ -170,12 +170,6 @@ def get_symptom_history(
             detail="Symptom service is temporarily unavailable",
         ) from exc
 
-    if not history:
-        raise HTTPException(
-            status_code=404,
-            detail="No previous symptoms found"
-        )
-
     return {
         "patient_id": patient_id,
         "total_records": len(history),

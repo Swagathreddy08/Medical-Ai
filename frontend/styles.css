@@ -180,6 +180,30 @@ textarea { min-height: 130px; resize: vertical; line-height: 1.5; }
 .primary:hover { background: var(--teal-dark); }
 .primary:disabled { opacity: .65; cursor: wait; }
 
+.secondary {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: white;
+  color: var(--ink);
+  padding: 10px 16px;
+  font-weight: 750;
+}
+
+.profile-edit-form {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.profile-edit-form[hidden] { display: none; }
+
+.profile-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
 .result-card { min-height: 430px; padding: 24px; }
 .empty-state { height: 380px; display: grid; place-content: center; text-align: center; color: var(--muted); }
 .empty-state p { max-width: 280px; line-height: 1.6; font-size: 13px; }
