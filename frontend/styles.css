@@ -528,3 +528,111 @@ textarea { min-height: 130px; resize: vertical; line-height: 1.5; }
   .auth-two-column { grid-template-columns: 1fr; }
   .auth-two-column .full-field { grid-column: auto; }
 }
+
+@media (max-width: 600px) {
+  .auth-screen { padding: 12px; align-items: start; }
+  .auth-card {
+    max-height: calc(100dvh - 24px);
+    margin: auto 0;
+    padding: 20px 16px;
+    border-radius: 16px;
+  }
+  .auth-brand { margin-bottom: 16px; }
+  .auth-form h2 { font-size: 20px; }
+  .auth-tabs { margin-bottom: 16px; }
+
+  .sidebar { padding: 10px 12px; }
+  .brand { padding: 4px 4px 10px; }
+  .brand-mark { width: 38px; height: 38px; border-radius: 10px; }
+  .nav {
+    gap: 4px;
+    border-top: 1px solid var(--line);
+    padding-top: 8px;
+  }
+  .nav-item {
+    height: 44px;
+    padding: 0;
+  }
+  .nav-icon { width: 32px; height: 32px; }
+
+  .main { padding: 16px 12px 32px; }
+  .topbar {
+    height: auto;
+    min-height: 64px;
+    margin-bottom: 16px;
+  }
+  .topbar h1 { font-size: 21px; }
+  .topbar .eyebrow { margin-bottom: 3px; }
+
+  .welcome-banner {
+    min-height: 150px;
+    padding: 20px;
+    margin-bottom: 12px;
+  }
+  .welcome-banner h2 { font-size: 20px; }
+  .welcome-banner p:last-child { font-size: 13px; }
+
+  .dashboard-grid { gap: 8px; margin-bottom: 12px; }
+  .dashboard-card { min-height: 88px; }
+  .overview-columns { gap: 12px; }
+  .recent-card, .safety-card { padding: 16px; }
+  .overview-record {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .overview-record strong { max-width: 100%; }
+  .overview-record b {
+    grid-column: 2;
+  }
+
+  .symptom-card,
+  .result-card,
+  .profile-details,
+  .profile-hero,
+  .form-card,
+  .form-card.compact { padding: 16px; }
+  .assist-grid { gap: 12px; }
+  .result-card { min-height: 280px; }
+  .empty-state { height: 240px; }
+  .classification-grid { grid-template-columns: 1fr; }
+
+  .lookup-row {
+    grid-template-columns: 1fr;
+  }
+  .lookup-row .primary { width: 100%; }
+  .profile-edit-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .profile-edit-actions .primary,
+  .profile-edit-actions .secondary {
+    width: 100%;
+  }
+
+  .assistant-launcher {
+    right: 16px;
+    bottom: 16px;
+  }
+  .assistant-panel {
+    right: 8px;
+    bottom: 82px;
+    width: calc(100vw - 16px);
+    height: min(520px, calc(100dvh - 104px));
+  }
+
+  .toast {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    text-align: center;
+  }
+}
+
+@media (max-width: 380px) {
+  .brand span { display: none; }
+  .main { padding-inline: 8px; }
+  .nav-icon { width: 30px; height: 30px; }
+  .welcome-banner { padding: 16px; }
+  .dashboard-card { grid-template-columns: auto minmax(0, 1fr); }
+  .dashboard-card > b { display: none; }
+  .profile-edit-actions { grid-template-columns: 1fr; }
+}
