@@ -13,7 +13,7 @@ try:
         REDIS_URL,
         decode_responses=True,
         socket_connect_timeout=2,
-        socket_timeout=2,
+        socket_timeout=10,
     )
 except ImportError:
     redis_client = None

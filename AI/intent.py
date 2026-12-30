@@ -34,7 +34,7 @@ def _deterministic_emergency(text: str) -> bool:
 
 def classify_fallback(text: str) -> IntentClassification:
     medical_words = (
-        "pain", "fever", "cough", "headache", "vomit", "nausea",
+        "pain", "fever", "feaver", "cough", "headache", "vomit", "nausea",
         "doctor", "symptom", "dizzy", "breathing", "blood", "injury",
         "chest", "sick", "medical", "medicine",
     )
@@ -83,9 +83,13 @@ async def classify_intent(symptoms: str, duration: str) -> IntentClassification:
         if _deterministic_emergency(f"{symptoms} {duration}"):
             is_emergency = True
 
-        is_medical = bool(data.get("is_medical", False))
-        if category == "medical":
-            is_medical = True
+        is_medical = (
+            bool(data.get("is_medical", False))
+            or category == "medical"
+            or fallback.is_medical
+        )
+        if is_medical:
+            category = "medical"
 
         specialty = str(data.get("specialty", "General Medicine")).strip()
         urgency = str(data.get("urgency", "routine"))
