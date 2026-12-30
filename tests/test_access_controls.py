@@ -15,6 +15,12 @@ from main import app
 
 
 class ApplicationModernizationTests(unittest.TestCase):
+    def test_google_places_search_replaces_doctor_registry_route(self):
+        paths = app.openapi()["paths"]
+
+        self.assertNotIn("/doctors", paths)
+        self.assertIn("/symptoms/{symptom_id}/doctors", paths)
+
     def test_liveness_endpoint_is_available(self):
         with TestClient(app) as client:
             response = client.get("/health/live")

@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -7,6 +8,7 @@ from bson import ObjectId
 from fastapi import HTTPException
 from pydantic import ValidationError
 
+from AI.intent import IntentClassification
 from SCHEMA.places_search_schema import PlacesSearchRequest
 from SCHEMA.symptom_schema import symtomsinfo
 from routers import symptom_router
@@ -136,6 +138,64 @@ class GooglePlacesSearchRouteTests(unittest.TestCase):
 
         self.assertEqual(raised.exception.status_code, 409)
         search.assert_not_awaited()
+
+    def test_location_is_not_persisted_in_queued_jobs_or_symptom_records(self):
+        patient_id = str(ObjectId())
+        request = symtomsinfo(
+            patient_id=patient_id,
+            symtoms="Fever since yesterday",
+            duration="1 day",
+            location="Hyderabad",
+        )
+        with (
+            patch.object(
+                symptom_router,
+                "require_session",
+                return_value={"_id": patient_id},
+            ),
+            patch.object(symptom_router, "redis_client") as redis,
+        ):
+            asyncio.run(symptom_router.queue_symptom_assessment(
+                request,
+                "Bearer test-token",
+            ))
+        queued_job = json.loads(
+            redis.pipeline.return_value.xadd.call_args.args[1]["job"]
+        )
+        self.assertNotIn("location", queued_job)
+
+        classification = IntentClassification(
+            category="medical",
+            is_medical=True,
+            is_emergency=False,
+            specialty="General Medicine",
+            urgency="routine",
+            understood_concern="Fever",
+            missing_information=[],
+        )
+        with (
+            patch.object(
+                symptom_router,
+                "require_session",
+                return_value={"_id": patient_id},
+            ),
+            patch.object(
+                symptom_router,
+                "classify_intent",
+                new=AsyncMock(return_value=classification),
+            ),
+            patch.object(
+                symptom_router,
+                "create_symptom",
+                return_value=str(ObjectId()),
+            ) as create,
+        ):
+            asyncio.run(symptom_router.submit_symptoms(
+                request,
+                "Bearer test-token",
+            ))
+
+        self.assertNotIn("location", create.call_args.args[0])
 
     def test_symptom_assessment_requires_a_nonblank_location(self):
         with self.assertRaises(ValidationError):

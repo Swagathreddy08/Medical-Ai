@@ -213,24 +213,21 @@ mediguide-ai/
 │   │
 │   ├── models/
 │   │   ├── patient.py
-│   │   ├── doctor.py
 │   │   └── appointment.py
 │   │
 │   ├── schemas/
 │   │   ├── patient.py
-│   │   ├── symptoms.py
-│   │   └── doctor.py
+│   │   └── symptoms.py
 │   │
 │   ├── routers/
 │   │   ├── patient.py
 │   │   ├── symptoms.py
-│   │   ├── doctors.py
 │   │   └── appointments.py
 │   │
 │   ├── services/
 │   │   ├── validation.py
 │   │   ├── triage.py
-│   │   ├── doctor_service.py
+│   │   ├── google_places_service.py
 │   │   └── availability.py
 │   │
 │   ├── agents/
