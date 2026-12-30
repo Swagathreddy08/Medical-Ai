@@ -44,6 +44,15 @@ def _next_message(consumer: str) -> tuple[str, dict[str, str]] | None:
     return batches[0][1][0]
 
 
+async def _next_message_or_retry(consumer: str) -> tuple[str, dict[str, str]] | None:
+    try:
+        return await asyncio.to_thread(_next_message, consumer)
+    except RedisError:
+        logger.exception("Unable to read symptom jobs from Redis; retrying")
+        await asyncio.sleep(1)
+        return None
+
+
 async def process_job(job: dict[str, str]) -> dict:
     if not ObjectId.is_valid(job.get("patient_id", "")):
         raise ValueError("Invalid patient ID in queued job")
@@ -101,7 +110,7 @@ async def run() -> None:
     consumer = f"{uuid.uuid4().hex}"
     logger.info("Waiting for symptom assessment jobs as %s", consumer)
     while True:
-        item = await asyncio.to_thread(_next_message, consumer)
+        item = await _next_message_or_retry(consumer)
         if item is None:
             continue
 

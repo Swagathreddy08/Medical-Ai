@@ -1,11 +1,12 @@
 import asyncio
 import unittest
 import hashlib
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from bson import ObjectId
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from redis.exceptions import TimeoutError as RedisTimeoutError
 
 from SCHEMA.symptom_schema import symtomsinfo
 from routers import Prouter, symptom_router
@@ -232,6 +233,20 @@ class PatientDataAuthorizationTests(unittest.TestCase):
         classify.assert_not_called()
 
 class QueueReliabilityTests(unittest.TestCase):
+    def test_worker_retries_after_redis_blocking_read_timeout(self):
+        with (
+            patch.object(
+                symptom_worker,
+                "_next_message",
+                side_effect=RedisTimeoutError("read timed out"),
+            ),
+            patch.object(symptom_worker.asyncio, "sleep", new=AsyncMock()) as sleep,
+        ):
+            result = asyncio.run(symptom_worker._next_message_or_retry("consumer"))
+
+        self.assertIsNone(result)
+        sleep.assert_awaited_once_with(1)
+
     def test_worker_reclaims_pending_stream_messages_before_new_messages(self):
         message = ("1-0", {"job": "{}"})
         with (
