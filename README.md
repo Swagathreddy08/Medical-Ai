@@ -67,10 +67,9 @@ The application is planned around eight major modules.
 - Apply safety restrictions to AI-generated responses.
 
 ### 5. Nearby Doctor Discovery
-- Search doctors by specialization.
-- Filter doctors by location.
-- Discover nearby clinics.
-- Support distance-based searches.
+- Search Google Places for doctors matching the assessment specialty and patient-entered location.
+- Open matched places in Google Maps.
+- Run searches only for medically classified assessments.
 
 ### 6. Doctor Availability
 - Maintain doctor schedules.
@@ -85,7 +84,6 @@ The application is planned around eight major modules.
 - Track appointment information.
 
 ### 8. Monitoring & Administration
-- Manage doctor information.
 - Maintain approved medical guidelines.
 - Monitor system activities.
 - Maintain audit logs.
@@ -147,7 +145,7 @@ MediGuide AI follows a layered decision-making architecture.
 | PyMongo | MongoDB integration |
 | Pydantic | Request and response validation |
 | Gemini / OpenAI API | AI integration |
-| Geocoding / Maps API | Location-based doctor discovery |
+| Google Places API (New) | Doctor search by specialty and location |
 | JWT / OAuth2 | Authentication and authorization |
 | Pytest | Backend testing |
 | Docker | Application containerization |
@@ -176,7 +174,6 @@ The application will use separate collections to maintain structured and managea
 | `patients` | Patient accounts and profiles |
 | `symptom_sessions` | Submitted symptoms and patient sessions |
 | `medical_guidelines` | Approved medical precautions |
-| `doctors` | Doctor profiles and specialties |
 | `clinics` | Hospital and clinic information |
 | `doctor_availability` | Doctor appointment slots |
 | `appointments` | Appointment records |
@@ -408,12 +405,12 @@ MONGODB_URL=your_mongodb_connection_string
 DATABASE_NAME=mediguide
 AI_API_KEY=your_ai_api_key
 REDIS_PASSWORD=use-a-long-random-url-safe-password
-DOCTOR_ADMIN_API_KEY=use-a-separate-long-random-secret
+GOOGLE_MAPS_API_KEY=your_google_maps_platform_api_key
 OLLAMA_BASE_URL=http://127.0.0.1:11434
 OLLAMA_MODEL=qwen3.5:0.8b
 ```
 
-Never commit actual API keys, database credentials, or sensitive patient information to GitHub.
+Enable Places API (New) and billing in Google Cloud, then keep the API key in `.env`. Restrict the key to Places API (New); never expose it in frontend code or commit it to GitHub.
 
 ### 7. Run the Application
 
@@ -427,9 +424,7 @@ In local development without Docker, start Redis with a password and set `REDIS_
 
 Symptom jobs use Redis Streams with pending-job recovery, bounded retries, and a dead-letter stream. MongoDB remains authoritative for patient accounts, login sessions, and completed symptom history; the UI falls back to synchronous assessment if the Redis queue is unavailable.
 
-Doctor registration is restricted to administrators. Send the configured key using the `X-Admin-API-Key` header when calling `POST /doctors`. The browser UI intentionally does not expose doctor registration.
-
-Symptom assessments require a city, area, or postal code. Medical assessments use it to find registered doctors whose specialty and address match. This is a text match against doctor addresses, not GPS-based distance ranking; the location is used for the search and is not saved in symptom history.
+Symptom assessments require a city, area, or postal code. For medical classifications, the app sends only the suggested specialty and entered location to Google Places Text Search. It does not send symptoms or patient identity to Google, and Google place details are not saved in MongoDB or Redis. Results include Google Maps attribution and links; they are relevance-ranked listings, not guaranteed distance rankings or medical endorsements.
 
 ### 8. Explore API Documentation
 

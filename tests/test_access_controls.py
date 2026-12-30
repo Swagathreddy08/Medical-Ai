@@ -1,5 +1,4 @@
 import asyncio
-import os
 import unittest
 import hashlib
 from unittest.mock import patch
@@ -9,7 +8,7 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from SCHEMA.symptom_schema import symtomsinfo
-from routers import Prouter, doctor_router, symptom_router
+from routers import Prouter, symptom_router
 from services import auth_service
 from workers import symptom_worker
 from main import app
@@ -225,25 +224,6 @@ class PatientDataAuthorizationTests(unittest.TestCase):
 
         self.assertEqual(raised.exception.status_code, 403)
         classify.assert_not_called()
-
-    def test_doctor_registration_is_disabled_without_admin_key(self):
-        with patch.dict(os.environ, {"DOCTOR_ADMIN_API_KEY": ""}):
-            with self.assertRaises(HTTPException) as raised:
-                doctor_router.register_doctor(doctor=None)
-
-        self.assertEqual(raised.exception.status_code, 503)
-
-    def test_doctor_registration_rejects_an_invalid_admin_key(self):
-        with (
-            patch.dict(os.environ, {"DOCTOR_ADMIN_API_KEY": "expected-secret"}),
-            patch.object(doctor_router, "create_doctor") as create_doctor,
-        ):
-            with self.assertRaises(HTTPException) as raised:
-                doctor_router.register_doctor(doctor=None, admin_api_key="wrong-secret")
-
-        self.assertEqual(raised.exception.status_code, 403)
-        create_doctor.assert_not_called()
-
 
 class QueueReliabilityTests(unittest.TestCase):
     def test_worker_reclaims_pending_stream_messages_before_new_messages(self):

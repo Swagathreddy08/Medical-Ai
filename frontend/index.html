@@ -71,9 +71,6 @@
         <button class="nav-item" data-view="history">
           <span class="nav-icon">↺</span> Symptom History
         </button>
-        <button class="nav-item" data-view="doctor">
-          <span class="nav-icon">+</span> Doctor Registry
-        </button>
       </nav>
 
       <div class="account-card" id="account-card">
@@ -184,7 +181,7 @@
                 <input id="symptom-location" required minlength="2" maxlength="100" autocomplete="address-level2"
                   placeholder="Example: Hyderabad or 500081">
               </label>
-              <small>Required for doctor search. It matches registered doctor addresses; exact distance is not available.</small>
+              <small>Required for doctor search. If the assessment is medical, this location and the suggested specialty are sent to Google Maps; symptom details and patient identity are not.</small>
               <button class="primary" type="submit" id="submit-symptoms">
                 Analyze symptoms <span>→</span>
               </button>
@@ -253,13 +250,6 @@
         <div id="history-output" class="history-list"></div>
       </section>
 
-      <section class="view" id="doctor-view">
-        <div class="card form-card doctor-admin-notice">
-          <p class="eyebrow">Emergency directory</p>
-          <h2>Doctor registry is managed by administrators</h2>
-          <p>For safety, only authorized administrators can add or update doctors shown in emergency recommendations.</p>
-        </div>
-      </section>
     </main>
   </div>
   <button type="button" class="assistant-launcher" id="assistant-launcher" aria-label="Open MediGuide assistant">

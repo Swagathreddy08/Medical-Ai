@@ -228,7 +228,9 @@ textarea { min-height: 130px; resize: vertical; line-height: 1.5; }
   padding: 12px; font-size: 12px; line-height: 1.55;
 }
 .doctor strong { display: block; font-size: 14px; }
+.doctor p { margin: 6px 0; }
 .doctor a { color: var(--teal-dark); text-decoration: none; }
+.google-attribution { display: block; color: var(--muted); font-size: 11px; margin: 4px 0 8px; }
 
 .form-card { max-width: 760px; padding: 24px; }
 .form-card.compact { max-width: 620px; }

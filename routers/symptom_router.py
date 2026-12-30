@@ -9,13 +9,18 @@ from fastapi import APIRouter, Header, HTTPException
 from pymongo.errors import PyMongoError
 from redis.exceptions import RedisError
 
+from SCHEMA.places_search_schema import PlacesSearchRequest
 from SCHEMA.symptom_schema import symtomsinfo
 from model.symptom_model import create_symptom, get_patient_symptoms
+from database.connection import symptoms_collection
 from AI.intent import classify_intent
 from AI.emergency import EMERGENCY_MESSAGE
-from model.doctor_model import find_assessment_doctors
 from database.redis_connection import redis_client
 from services.auth_service import require_session
+from services.google_places_service import (
+    GooglePlacesSearchError,
+    search_google_doctors,
+)
 
 logger = logging.getLogger(__name__)
 path2 = APIRouter()
@@ -40,7 +45,6 @@ async def queue_symptom_assessment(
         "patient_id": patient["_id"],
         "symtoms": symptoms.symtoms,
         "duration": symptoms.duration,
-        "location": symptoms.location or "",
     }
 
     try:
@@ -92,7 +96,6 @@ async def submit_symptoms(
     symptoms: symtomsinfo,
     authorization: str | None = Header(default=None),
 ):
-    location = symptoms.location
     symptom_data = symptoms.model_dump(exclude={"location"})
     patient = require_session(authorization)
     if str(ObjectId(symptom_data["patient_id"])) != patient["_id"]:
@@ -103,20 +106,6 @@ async def submit_symptoms(
         symptom_data["symtoms"],
         symptom_data["duration"],
     )
-    try:
-        doctors = find_assessment_doctors(
-            classification.specialty,
-            location,
-            classification.is_medical,
-            classification.is_emergency,
-        )
-    except PyMongoError as exc:
-        logger.exception("Unable to retrieve doctors for symptom assessment")
-        raise HTTPException(
-            status_code=503,
-            detail="Doctor search is temporarily unavailable",
-        ) from exc
-
     symptom_data.update({
         "classification": classification.category,
         "is_medical": classification.is_medical,
@@ -150,15 +139,58 @@ async def submit_symptoms(
         },
     }
 
-    if location and classification.is_medical:
-        response["nearby_doctors"] = doctors
     if classification.is_emergency:
         response["emergency"] = {
             "alert": EMERGENCY_MESSAGE,
-            "doctors": doctors,
         }
 
     return response
+
+
+@path2.post("/symptoms/{symptom_id}/doctors")
+async def search_doctors_for_symptom(
+    symptom_id: str,
+    request: PlacesSearchRequest,
+    authorization: str | None = Header(default=None),
+):
+    patient = require_session(authorization)
+    if not ObjectId.is_valid(symptom_id):
+        raise HTTPException(status_code=404, detail="Symptom assessment not found")
+
+    try:
+        symptom = symptoms_collection.find_one({
+            "_id": ObjectId(symptom_id),
+            "patient_id": patient["_id"],
+        })
+    except PyMongoError as exc:
+        logger.exception("Unable to load symptom assessment for doctor search")
+        raise HTTPException(
+            status_code=503,
+            detail="Doctor search is temporarily unavailable",
+        ) from exc
+
+    if symptom is None:
+        raise HTTPException(status_code=404, detail="Symptom assessment not found")
+    if not symptom.get("is_medical"):
+        raise HTTPException(
+            status_code=409,
+            detail="Doctor search is available only for medical assessments",
+        )
+
+    specialty = symptom.get("suggested_specialty")
+    if not isinstance(specialty, str) or not specialty.strip():
+        raise HTTPException(
+            status_code=503,
+            detail="The assessment does not have a usable doctor specialty",
+        )
+
+    try:
+        doctors = await search_google_doctors(specialty, request.location)
+    except GooglePlacesSearchError as exc:
+        logger.exception("Google Places doctor search failed")
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    return {"doctors": doctors}
 
 
 @path2.get("/retrieve")

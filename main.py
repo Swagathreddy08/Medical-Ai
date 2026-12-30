@@ -1,6 +1,7 @@
 
 import logging
 import os
+import re
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -18,7 +19,6 @@ from database.connection import client as mongo_client, ensure_indexes
 from database.redis_connection import redis_client
 from routers.Prouter import path
 from routers.symptom_router import path2
-from routers.doctor_router import path3
 
 logger = logging.getLogger(__name__)
 _rate_windows: defaultdict[str, list[float]] = defaultdict(list)
@@ -58,13 +58,12 @@ app.add_middleware(
     allow_origins=CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
-    allow_headers=["Authorization", "Content-Type", "X-Request-ID", "X-Admin-API-Key"],
+    allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
     expose_headers=["X-Request-ID"],
 )
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.include_router(path)
 app.include_router(path2)
-app.include_router(path3)
 app.mount("/app", StaticFiles(directory="frontend", html=True), name="frontend")
 
 
@@ -105,9 +104,11 @@ async def request_context(request: Request, call_next):
 
 @app.middleware("http")
 async def auth_rate_limit(request: Request, call_next):
-    protected = (
-        request.method == "POST"
-        and request.url.path in {"/auth/login", "/auth/register", "/assistant/chat"}
+    path = request.url.path
+    places_search = re.fullmatch(r"/symptoms/[0-9a-fA-F]{24}/doctors", path)
+    protected = request.method == "POST" and (
+        path in {"/auth/login", "/auth/register", "/assistant/chat"}
+        or places_search is not None
     )
     if not protected:
         return await call_next(request)

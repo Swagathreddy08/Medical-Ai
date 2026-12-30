@@ -16,7 +16,6 @@ const titleByView = {
   assist: "Symptom Assistant",
   profile: "Patient Profile",
   history: "Symptom History",
-  doctor: "Doctor Registry",
 };
 
 function showToast(message) {
@@ -283,24 +282,36 @@ document.getElementById("symptom-form").addEventListener("submit", async (event)
     if (!data) throw new Error("The assessment is still processing. Please try again shortly.");
     const classification = data.classification;
     const emergency = data.emergency;
-    const doctorResults = data.nearby_doctors || emergency?.doctors || [];
-    const hasNearbySearch = Boolean(payload.location && classification.is_medical);
+    let doctorResults = [];
+    let doctorSearchError = "";
+    if (classification.is_medical) {
+      try {
+        const search = await api(
+          `/symptoms/${encodeURIComponent(data.symptom_id)}/doctors`,
+          {
+            method: "POST",
+            body: JSON.stringify({ location: payload.location }),
+          },
+        );
+        doctorResults = search.doctors;
+      } catch (error) {
+        doctorSearchError = error.message;
+      }
+    }
     const doctorCards = doctorResults.length
       ? `<div class="doctor-list">${doctorResults.map((doctor) => `
           <div class="doctor">
             <strong>${escapeHtml(doctor.name)}</strong>
-            ${escapeHtml(doctor.specialty)} — ${escapeHtml(doctor.hospital)}<br>
-            <a href="tel:${encodeURIComponent(doctor.phone)}">Call ${escapeHtml(doctor.phone)}</a>
-            ${doctor.email ? `<br><a href="mailto:${encodeURIComponent(doctor.email)}">${escapeHtml(doctor.email)}</a>` : ""}
-            <br>${escapeHtml(doctor.address)}
+            <p>${escapeHtml(doctor.address)}</p>
+            <a href="${escapeHtml(doctor.maps_url)}" target="_blank" rel="noopener noreferrer">
+              Open in Google Maps
+            </a>
           </div>`).join("")}</div>`
-      : hasNearbySearch
-        ? `<p>No registered doctors matching ${escapeHtml(classification.specialty)} were found in ${escapeHtml(payload.location)}. Try a city, area, or postal code from the doctor's address.</p>`
-        : emergency
-          ? "<p>No registered emergency doctors are available yet.</p>"
-        : "";
-    const doctorSection = doctorCards
-      ? `<div><strong>${hasNearbySearch ? "Doctors matching your area" : "Emergency contacts"}</strong>${doctorCards}</div>`
+      : doctorSearchError
+        ? `<p>Google Places search is unavailable: ${escapeHtml(doctorSearchError)}</p>`
+        : `<p>No doctor listings were found near ${escapeHtml(payload.location)}.</p>`;
+    const doctorSection = classification.is_medical
+      ? `<div><strong>Nearby doctor listings</strong><small class="google-attribution">Google Maps</small>${doctorCards}</div>`
       : "";
 
     document.getElementById("empty-state").hidden = true;
