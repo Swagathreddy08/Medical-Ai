@@ -9,7 +9,7 @@ from AI.intent import classify_intent
 from bson import ObjectId
 from database.connection import ensure_indexes, patients_collection
 from database.redis_connection import redis_client
-from model.doctor_model import find_emergency_doctors
+from model.doctor_model import find_assessment_doctors
 from model.symptom_model import create_queued_symptom
 from pymongo.errors import PyMongoError
 from redis.exceptions import ResponseError, RedisError
@@ -48,12 +48,21 @@ def _next_message(consumer: str) -> tuple[str, dict[str, str]] | None:
 async def process_job(job: dict[str, str]) -> dict:
     if not ObjectId.is_valid(job.get("patient_id", "")):
         raise ValueError("Invalid patient ID in queued job")
+    location = job.get("location", "")
+    if not isinstance(location, str):
+        raise ValueError("Invalid location in queued job")
     if patients_collection.find_one({"_id": ObjectId(job["patient_id"])}, {"_id": 1}) is None:
         raise ValueError("Patient account no longer exists")
 
     classification = await classify_intent(job["symtoms"], job["duration"])
     if patients_collection.find_one({"_id": ObjectId(job["patient_id"])}, {"_id": 1}) is None:
         raise ValueError("Patient account no longer exists")
+    doctors = find_assessment_doctors(
+        classification.specialty,
+        location,
+        classification.is_medical,
+        classification.is_emergency,
+    )
     symptom_data = {
         "patient_id": job["patient_id"],
         "symtoms": job["symtoms"],
@@ -81,10 +90,12 @@ async def process_job(job: dict[str, str]) -> dict:
         },
     }
 
+    if location and classification.is_medical:
+        result["nearby_doctors"] = doctors
     if classification.is_emergency:
         result["emergency"] = {
             "alert": EMERGENCY_MESSAGE,
-            "doctors": find_emergency_doctors(classification.specialty),
+            "doctors": doctors,
         }
     return result
 

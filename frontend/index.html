@@ -179,6 +179,12 @@
                 <input id="duration" required maxlength="100"
                   placeholder="Example: 2 days">
               </label>
+              <label>
+                City, area, or postal code for doctor search (optional)
+                <input id="symptom-location" maxlength="100" autocomplete="address-level2"
+                  placeholder="Example: Hyderabad or 500081">
+              </label>
+              <small>Matches the entered location against registered doctor addresses; exact distance is not available.</small>
               <button class="primary" type="submit" id="submit-symptoms">
                 Analyze symptoms <span>→</span>
               </button>

@@ -429,6 +429,8 @@ Symptom jobs use Redis Streams with pending-job recovery, bounded retries, and a
 
 Doctor registration is restricted to administrators. Send the configured key using the `X-Admin-API-Key` header when calling `POST /doctors`. The browser UI intentionally does not expose doctor registration.
 
+Symptom assessments can optionally include a city, area, or postal code to show registered doctors whose specialty and address match. This is a text match against doctor addresses, not GPS-based distance ranking; the location is used for the search and is not saved in symptom history.
+
 ### 8. Explore API Documentation
 
 Open the following URL after starting the application:

@@ -248,6 +248,7 @@ document.getElementById("symptom-form").addEventListener("submit", async (event)
     patient_id: document.getElementById("symptom-patient-id").value.trim(),
     symtoms: document.getElementById("symptoms").value.trim(),
     duration: document.getElementById("duration").value.trim(),
+    location: document.getElementById("symptom-location").value.trim(),
   };
 
   try {
@@ -282,8 +283,10 @@ document.getElementById("symptom-form").addEventListener("submit", async (event)
     if (!data) throw new Error("The assessment is still processing. Please try again shortly.");
     const classification = data.classification;
     const emergency = data.emergency;
-    const doctorCards = emergency?.doctors?.length
-      ? `<div class="doctor-list">${emergency.doctors.map((doctor) => `
+    const doctorResults = data.nearby_doctors || emergency?.doctors || [];
+    const hasNearbySearch = Boolean(payload.location && classification.is_medical);
+    const doctorCards = doctorResults.length
+      ? `<div class="doctor-list">${doctorResults.map((doctor) => `
           <div class="doctor">
             <strong>${escapeHtml(doctor.name)}</strong>
             ${escapeHtml(doctor.specialty)} — ${escapeHtml(doctor.hospital)}<br>
@@ -291,9 +294,14 @@ document.getElementById("symptom-form").addEventListener("submit", async (event)
             ${doctor.email ? `<br><a href="mailto:${encodeURIComponent(doctor.email)}">${escapeHtml(doctor.email)}</a>` : ""}
             <br>${escapeHtml(doctor.address)}
           </div>`).join("")}</div>`
-      : emergency
-        ? "<p>No registered emergency doctors are available yet.</p>"
+      : hasNearbySearch
+        ? `<p>No registered doctors matching ${escapeHtml(classification.specialty)} were found in ${escapeHtml(payload.location)}. Try a city, area, or postal code from the doctor's address.</p>`
+        : emergency
+          ? "<p>No registered emergency doctors are available yet.</p>"
         : "";
+    const doctorSection = doctorCards
+      ? `<div><strong>${hasNearbySearch ? "Doctors matching your area" : "Emergency contacts"}</strong>${doctorCards}</div>`
+      : "";
 
     document.getElementById("empty-state").hidden = true;
     document.getElementById("result").hidden = false;
@@ -312,7 +320,7 @@ document.getElementById("symptom-form").addEventListener("submit", async (event)
         ${classification.missing_information?.length
           ? `<div><strong>More information</strong><p>${classification.missing_information.map(escapeHtml).join("<br>")}</p></div>`
           : ""}
-        ${doctorCards ? `<div><strong>Available contacts</strong>${doctorCards}</div>` : ""}
+        ${doctorSection}
       </div>`;
   } catch (error) {
     showToast(error.message);

@@ -13,7 +13,7 @@ from SCHEMA.symptom_schema import symtomsinfo
 from model.symptom_model import create_symptom, get_patient_symptoms
 from AI.intent import classify_intent
 from AI.emergency import EMERGENCY_MESSAGE
-from model.doctor_model import find_emergency_doctors
+from model.doctor_model import find_assessment_doctors
 from database.redis_connection import redis_client
 from services.auth_service import require_session
 
@@ -40,6 +40,7 @@ async def queue_symptom_assessment(
         "patient_id": patient["_id"],
         "symtoms": symptoms.symtoms,
         "duration": symptoms.duration,
+        "location": symptoms.location or "",
     }
 
     try:
@@ -91,7 +92,8 @@ async def submit_symptoms(
     symptoms: symtomsinfo,
     authorization: str | None = Header(default=None),
 ):
-    symptom_data = symptoms.model_dump()
+    location = symptoms.location or ""
+    symptom_data = symptoms.model_dump(exclude={"location"})
     patient = require_session(authorization)
     if str(ObjectId(symptom_data["patient_id"])) != patient["_id"]:
         raise HTTPException(status_code=403, detail="You can only submit symptoms for your own account")
@@ -101,6 +103,20 @@ async def submit_symptoms(
         symptom_data["symtoms"],
         symptom_data["duration"],
     )
+    try:
+        doctors = find_assessment_doctors(
+            classification.specialty,
+            location,
+            classification.is_medical,
+            classification.is_emergency,
+        )
+    except PyMongoError as exc:
+        logger.exception("Unable to retrieve doctors for symptom assessment")
+        raise HTTPException(
+            status_code=503,
+            detail="Doctor search is temporarily unavailable",
+        ) from exc
+
     symptom_data.update({
         "classification": classification.category,
         "is_medical": classification.is_medical,
@@ -134,13 +150,9 @@ async def submit_symptoms(
         },
     }
 
+    if location and classification.is_medical:
+        response["nearby_doctors"] = doctors
     if classification.is_emergency:
-        try:
-            doctors = find_emergency_doctors(classification.specialty)
-        except PyMongoError:
-            logger.exception("Unable to retrieve emergency doctors")
-            doctors = []
-
         response["emergency"] = {
             "alert": EMERGENCY_MESSAGE,
             "doctors": doctors,
