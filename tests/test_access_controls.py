@@ -163,6 +163,7 @@ class PatientDataAuthorizationTests(unittest.TestCase):
             patient_id=other_id,
             symtoms="Persistent headache",
             duration="2 days",
+            location="Hyderabad",
         )
         with patch.object(symptom_router, "require_session", return_value={"_id": own_id}):
             with self.assertRaises(HTTPException) as raised:
@@ -208,6 +209,7 @@ class PatientDataAuthorizationTests(unittest.TestCase):
             patient_id=other_id,
             symtoms="Persistent headache",
             duration="2 days",
+            location="Hyderabad",
         )
         with (
             patch.object(symptom_router, "require_session", return_value={"_id": own_id}),

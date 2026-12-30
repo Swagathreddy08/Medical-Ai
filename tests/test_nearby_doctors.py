@@ -4,15 +4,32 @@ import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from bson import ObjectId
+from pydantic import ValidationError
 
 from AI.intent import IntentClassification
 from SCHEMA.symptom_schema import symtomsinfo
-from model.doctor_model import find_nearby_doctors
+from model.doctor_model import find_assessment_doctors, find_nearby_doctors
 from routers import symptom_router
 from workers import symptom_worker
 
 
 class NearbyDoctorSearchTests(unittest.TestCase):
+    def test_symptom_submission_requires_a_nonblank_location(self):
+        with self.assertRaises(ValidationError):
+            symtomsinfo(
+                patient_id=str(ObjectId()),
+                symtoms="Fever since yesterday",
+                duration="1 day",
+            )
+
+        with self.assertRaises(ValidationError):
+            symtomsinfo(
+                patient_id=str(ObjectId()),
+                symtoms="Fever since yesterday",
+                duration="1 day",
+                location=" ",
+            )
+
     def test_search_matches_escaped_location_and_general_specialty_aliases(self):
         doctor_id = ObjectId()
         doctor = {"_id": doctor_id, "name": "Dr. Example", "created_at": "internal"}
@@ -30,6 +47,22 @@ class NearbyDoctorSearchTests(unittest.TestCase):
         self.assertIn("general", specialty_patterns)
         self.assertEqual(results[0]["_id"], str(doctor_id))
         self.assertNotIn("created_at", results[0])
+
+    def test_nonmedical_assessment_does_not_search_for_doctors(self):
+        with (
+            patch("model.doctor_model.find_nearby_doctors") as nearby,
+            patch("model.doctor_model.find_emergency_doctors") as emergency,
+        ):
+            results = find_assessment_doctors(
+                "General Medicine",
+                "Hyderabad",
+                is_medical=False,
+                is_emergency=False,
+            )
+
+        self.assertEqual(results, [])
+        nearby.assert_not_called()
+        emergency.assert_not_called()
 
     def test_queued_submission_carries_location_to_the_worker(self):
         patient_id = str(ObjectId())

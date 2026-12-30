@@ -92,7 +92,7 @@ async def submit_symptoms(
     symptoms: symtomsinfo,
     authorization: str | None = Header(default=None),
 ):
-    location = symptoms.location or ""
+    location = symptoms.location
     symptom_data = symptoms.model_dump(exclude={"location"})
     patient = require_session(authorization)
     if str(ObjectId(symptom_data["patient_id"])) != patient["_id"]:
