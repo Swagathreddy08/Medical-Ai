@@ -84,10 +84,20 @@ def get_symptom_job(job_id: str, authorization: str | None = Header(default=None
         raise HTTPException(status_code=404, detail="Symptom job not found")
 
     result = job.get("result")
+    parsed_result = None
+    if result:
+        try:
+            parsed_result = json.loads(result)
+        except json.JSONDecodeError:
+            logger.warning("Symptom job contains invalid result JSON", extra={"job_id": job_id})
+            raise HTTPException(
+                status_code=500,
+                detail="Symptom job result is invalid",
+            )
     return {
         "job_id": job_id,
         "status": job.get("status", "unknown"),
-        "result": json.loads(result) if result else None,
+        "result": parsed_result,
     }
 
 

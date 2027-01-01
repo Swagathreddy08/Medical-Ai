@@ -43,12 +43,17 @@ def _verify_password(password: str, patient: dict) -> bool:
         return False
 
     if "$" in stored:
-        algorithm, iterations, digest = stored.split("$", 2)
+        parts = stored.split("$")
+        if len(parts) != 3:
+            return False
+        algorithm, iterations, digest = parts
         if algorithm != "pbkdf2_sha256":
             return False
         try:
             iteration_count = int(iterations)
         except ValueError:
+            return False
+        if iteration_count < 1 or iteration_count > PBKDF2_ITERATIONS:
             return False
         candidate = hashlib.pbkdf2_hmac(
             "sha256",

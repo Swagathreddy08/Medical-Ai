@@ -40,6 +40,22 @@ class ApplicationModernizationTests(unittest.TestCase):
 
 
 class PasswordHardeningTests(unittest.TestCase):
+    def test_malformed_modern_password_format_is_rejected(self):
+        patient = {
+            "password_salt": "test-salt",
+            "password_hash": "pbkdf2_sha256$not-an-iteration$count",
+        }
+
+        self.assertFalse(Prouter._verify_password("strong-password", patient))
+
+    def test_excessive_password_iterations_are_rejected(self):
+        patient = {
+            "password_salt": "test-salt",
+            "password_hash": "pbkdf2_sha256$9999999999$digest",
+        }
+
+        self.assertFalse(Prouter._verify_password("strong-password", patient))
+
     def test_modern_password_format_is_verified(self):
         salt = "test-salt"
         password = "strong-password"

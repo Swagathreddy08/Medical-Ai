@@ -32,6 +32,18 @@ def _deterministic_emergency(text: str) -> bool:
     return any(re.search(pattern, normalized) for pattern in _EMERGENCY_PATTERNS)
 
 
+def _parse_boolean(value: object, default: bool = False) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        normalized = value.strip().lower()
+        if normalized in {"true", "1", "yes"}:
+            return True
+        if normalized in {"false", "0", "no"}:
+            return False
+    return default
+
+
 def classify_fallback(text: str) -> IntentClassification:
     medical_words = (
         "pain", "fever", "feaver", "cough", "headache", "vomit", "nausea",
@@ -79,15 +91,18 @@ async def classify_intent(symptoms: str, duration: str) -> IntentClassification:
         category = str(data.get("category", "needs_clarification"))
         if category not in {"medical", "non_medical", "needs_clarification"}:
             category = "needs_clarification"
-        is_emergency = bool(data.get("is_emergency", False))
+        is_emergency = _parse_boolean(data.get("is_emergency"))
         if _deterministic_emergency(f"{symptoms} {duration}"):
             is_emergency = True
 
         is_medical = (
-            bool(data.get("is_medical", False))
+            _parse_boolean(data.get("is_medical"))
             or category == "medical"
             or fallback.is_medical
         )
+        if is_emergency:
+            is_medical = True
+            category = "medical"
         if is_medical:
             category = "medical"
 
