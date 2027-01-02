@@ -38,6 +38,26 @@ class ApplicationModernizationTests(unittest.TestCase):
         self.assertIn("frame-ancestors 'none'", response.headers["content-security-policy"])
         self.assertEqual(response.headers["cache-control"], "no-store")
 
+    def test_request_bodies_over_one_megabyte_are_rejected(self):
+        with TestClient(app) as client:
+            response = client.post(
+                "/auth/login",
+                content=b"x" * (1024 * 1024 + 1),
+                headers={"Content-Type": "application/json"},
+            )
+
+        self.assertEqual(response.status_code, 413)
+
+    def test_request_id_is_replaced_when_malformed(self):
+        with TestClient(app) as client:
+            response = client.get(
+                "/health/live",
+                headers={"X-Request-ID": "bad id with spaces"},
+            )
+
+        request_id = response.headers["x-request-id"]
+        self.assertRegex(request_id, r"^[a-f0-9]{32}$")
+
 
 class PasswordHardeningTests(unittest.TestCase):
     def test_malformed_modern_password_format_is_rejected(self):

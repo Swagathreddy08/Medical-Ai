@@ -400,11 +400,12 @@ Create a `.env` file in the project root.
 ```env
 MONGODB_URL=your_mongodb_connection_string
 DATABASE_NAME=mediguide
-AI_API_KEY=your_ai_api_key
 REDIS_PASSWORD=use-a-long-random-url-safe-password
 GOOGLE_MAPS_API_KEY=your_google_maps_platform_api_key
 OLLAMA_BASE_URL=http://127.0.0.1:11434
 OLLAMA_MODEL=qwen3.5:0.8b
+ENVIRONMENT=production
+CORS_ORIGINS=https://health.example.com
 ```
 
 Enable Places API (New) and billing in Google Cloud, then keep the API key in `.env`. Restrict the key to Places API (New); never expose it in frontend code or commit it to GitHub.

@@ -1,5 +1,6 @@
 
 import logging
+import hashlib
 import os
 import re
 import time
@@ -28,6 +29,32 @@ CORS_ORIGINS = [
     for origin in os.getenv("CORS_ORIGINS", "http://localhost:8000").split(",")
     if origin.strip()
 ]
+MAX_REQUEST_BODY_BYTES = 1_048_576
+REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
+RATE_LIMIT_WINDOW_SECONDS = 60
+RATE_LIMIT_MAX_REQUESTS = 20
+
+
+def is_auth_rate_limited(client_ip: str, request_path: str) -> bool:
+    now = time.monotonic()
+    key = f"{client_ip}:{request_path}"
+
+    if redis_client is not None:
+        redis_key = f"mediguide:rate-limit:{hashlib.sha256(key.encode()).hexdigest()}"
+        try:
+            count = redis_client.incr(redis_key)
+            if count == 1:
+                redis_client.expire(redis_key, RATE_LIMIT_WINDOW_SECONDS)
+            return count > RATE_LIMIT_MAX_REQUESTS
+        except RedisError:
+            logger.warning("Redis rate limiter unavailable; using process-local fallback")
+
+    events = [timestamp for timestamp in _rate_windows[key] if now - timestamp < RATE_LIMIT_WINDOW_SECONDS]
+    if len(events) >= RATE_LIMIT_MAX_REQUESTS:
+        return True
+    events.append(now)
+    _rate_windows[key] = events
+    return False
 
 
 @asynccontextmanager
@@ -68,6 +95,17 @@ app.mount("/app", StaticFiles(directory="frontend", html=True), name="frontend")
 
 
 @app.middleware("http")
+async def limit_request_size(request: Request, call_next):
+    content_length = request.headers.get("content-length")
+    if content_length and content_length.isdigit() and int(content_length) > MAX_REQUEST_BODY_BYTES:
+        return JSONResponse(
+            status_code=413,
+            content={"detail": "Request body exceeds the maximum allowed size."},
+        )
+    return await call_next(request)
+
+
+@app.middleware("http")
 async def security_headers(request: Request, call_next):
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -85,7 +123,12 @@ async def security_headers(request: Request, call_next):
 
 @app.middleware("http")
 async def request_context(request: Request, call_next):
-    request_id = request.headers.get("X-Request-ID", uuid.uuid4().hex)
+    supplied_request_id = request.headers.get("X-Request-ID", "").strip()
+    request_id = (
+        supplied_request_id
+        if REQUEST_ID_PATTERN.fullmatch(supplied_request_id)
+        else uuid.uuid4().hex
+    )
     started = time.perf_counter()
     response = await call_next(request)
     response.headers["X-Request-ID"] = request_id
@@ -113,23 +156,18 @@ async def auth_rate_limit(request: Request, call_next):
     if not protected:
         return await call_next(request)
 
-    now = time.monotonic()
     forwarded = request.headers.get("X-Forwarded-For")
     client_ip = (
         forwarded.split(",", 1)[0].strip()
         if forwarded
         else request.client.host if request.client else "unknown"
     )
-    key = f"{client_ip}:{request.url.path}"
-    events = [timestamp for timestamp in _rate_windows[key] if now - timestamp < 60]
-    if len(events) >= 20:
+    if is_auth_rate_limited(client_ip, request.url.path):
         return JSONResponse(
             status_code=429,
-            headers={"Retry-After": "60"},
+            headers={"Retry-After": str(RATE_LIMIT_WINDOW_SECONDS)},
             content={"detail": "Too many requests. Please try again shortly."},
         )
-    events.append(now)
-    _rate_windows[key] = events
     return await call_next(request)
 
 
